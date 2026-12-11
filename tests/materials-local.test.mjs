@@ -109,6 +109,15 @@ test(
     )
     assert.equal(first.error?.message ?? null, null)
     const image = first.data.asset
+    const imageInfo = await student.storage
+      .from(bucket)
+      .info(image.storage_path)
+    assert.equal(imageInfo.error?.message ?? null, null)
+    const privateImage = await student.storage
+      .from(bucket)
+      .download(image.storage_path)
+    assert.equal(privateImage.error?.message ?? null, null)
+    assert.equal(privateImage.data.size, pngFixture.length)
     const second = await invoke(
       student,
       pdfFixture(5242880),
@@ -124,6 +133,14 @@ test(
       .from(bucket)
       .download(pdf.storage_path)
     assert.ok(pending.error)
+    const pendingInfo = await visitor.storage
+      .from(bucket)
+      .info(pdf.storage_path)
+    assert.ok(pendingInfo.error)
+    const privateInfo = await teacher.storage
+      .from(bucket)
+      .info(pdf.storage_path)
+    assert.equal(privateInfo.error?.message ?? null, null)
     const privateDownload = await teacher.storage
       .from(bucket)
       .download(pdf.storage_path)

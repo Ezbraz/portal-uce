@@ -74,7 +74,7 @@ O bucket `uce-project-materials` é privado e aceita JPEG, PNG, WebP e PDF de at
 
 A migration 12 reserva cada operação em `uce_private.material_uploads`. A função Edge valida o usuário e o arquivo. As RPCs de preparação e conclusão verificam permissão, versão e identidade da reserva. A confidencialidade de links externos depende do serviço que hospeda o conteúdo. [Materiais e reconciliação](./MATERIALS.md)
 
-As políticas permitem download comum, com uma sessão autorizada ou com a credencial publicável quando o objeto pertence à publicação atual. Geração de URLs assinadas pelo navegador, listagem, uploads, substituições e deleções diretas ficam bloqueados para o bucket. A política requer uma versão do Supabase Storage que ofereça `storage.allow_only_operation(text)`. Verifique esse pré-requisito no ambiente de destino. [Controle de acesso no Supabase Storage](https://supabase.com/docs/guides/storage/security/access-control)
+As políticas permitem download comum, com uma sessão autorizada ou com a credencial publicável quando o objeto pertence à publicação atual. A migration 14 aplica o mesmo controle ao GET de metadados de um caminho exato. Geração de URLs assinadas pelo navegador, listagem, uploads, substituições e deleções diretas ficam bloqueados para o bucket. As migrations 02 e 14 requerem, respectivamente, `storage.allow_only_operation(text)` e `storage.allow_any_operation(text[])`. [Controle de acesso no Supabase Storage](https://supabase.com/docs/guides/storage/security/access-control)
 
 ## Aplicação local e validação
 
@@ -108,16 +108,17 @@ npx prettier --write src/types/database.types.ts
 Após validar em ambiente local e receber autorização para o destino escolhido, revise o histórico de migrations, confirme o projeto de homologação e a disponibilidade de backup. No SQL Editor desse projeto, verifique a função exigida pelas políticas de Storage:
 
 ```sql
-select to_regprocedure('storage.allow_only_operation(text)') as storage_operation_helper;
+select to_regprocedure('storage.allow_only_operation(text)') as helper_migration_02,
+       to_regprocedure('storage.allow_any_operation(text[])') as helper_migration_14;
 ```
 
-O resultado esperado é `storage.allow_only_operation(text)`. Se retornar `NULL`, confirme a versão do Storage com o suporte ou com o operador do ambiente antes de aplicar as migrations. Complemente a consulta com testes HTTP de download autorizado e de recusa de assinatura e acesso a material pendente.
+Se o helper exigido retornar `NULL`, confirme a versão do Storage com o suporte ou com o operador antes de aplicar a migration correspondente. Depois da aplicação, valide metadados e download autorizado por HTTP, além da recusa de assinatura e de acesso a materiais pendentes.
 
 Os argumentos abaixo foram conferidos na Supabase CLI **3.6.0**. Autentique a CLI, substitua `PROJECT_REF` pela referência de homologação, confira o destino na prévia e revise a operação antes de confirmar. [Referência da CLI](https://supabase.com/docs/reference/cli/supabase-db-push)
 
 ```sh
 npx --yes supabase@3.6.0 db push --dry-run --remote=PROJECT_REF --skip-vault
-npx --yes supabase@3.6.0 db push --remote=PROJECT_REF --skip-vault
+npx --yes supabase@3.6.0 db push --remote=PROJECT_REF --skip-vault --yes
 ```
 
 O seed de referência segue com as migrations. O arquivo demonstrativo é exclusivo do desenvolvimento local. Revise no Dashboard a confirmação de e-mail, as URLs de redirecionamento para o ambiente e a desativação de sessões Auth anônimas. O `config.toml` deste repositório define o ambiente local.

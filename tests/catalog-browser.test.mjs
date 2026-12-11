@@ -85,7 +85,6 @@ test(
             },
           ])
         case `/storage/v1/object/uce-project-materials/${id(200)}/${id(302)}`:
-        case `/storage/v1/object/authenticated/uce-project-materials/${id(200)}/${id(302)}`:
           return response
             .writeHead(200, { 'Content-Type': 'application/pdf' })
             .end('%PDF-1.4')

@@ -67,3 +67,35 @@ npx --yes supabase@3.6.0 functions deploy upload-project-material --remote=PROJE
 2. Substitua uma imagem numa revisão. Compare os caminhos antes e após. Envie para avaliação e confirme que o professor vê a substituição, enquanto o visitante ainda vê a publicação anterior. Aprove e confirme o link e os arquivos públicos. Remova uma associação em nova revisão e confirme que as publicações anteriores mantêm o objeto.
 3. Em ambiente descartável, simule falha ou perda de resposta após o upload. Revogue a edição ou submeta a versão entre a gravação e a associação e confirme que as permissões são revalidadas. Confira os objetos órfãos pela consulta e valide as cotas usando fixtures.
 4. Para um teste HTTP opt-in, use `UCE_TEST_MATERIAL_ENABLE=1`, `UCE_TEST_MATERIAL_PROJECT_ID`, `UCE_TEST_PUBLISHABLE_KEY`, e e-mail e senha das contas locais via `UCE_TEST_STUDENT_EMAIL`, `UCE_TEST_STUDENT_PASSWORD`, `UCE_TEST_TEACHER_EMAIL` e `UCE_TEST_TEACHER_PASSWORD`. Execute `node --test tests/materials-local.test.mjs`. O teste modifica a versão em trabalho do projeto descartável. Use `UCE_TEST_API_URL` se a API de teste estiver em outra porta local.
+
+## BUG-001 · Diagnóstico de leitura na homologação remota
+
+O Dashboard baixou e abriu o PNG registrado com 897.750 bytes. Os logs do Storage remoto `1.100.1-version.1` mostraram 17 falhas em `/object/info/…`, com papel `authenticated`, identidade correta do estudante e operação `object.get_authenticated_info`. No SQL remoto, a conta estava aprovada, o vínculo e os helpers de versão e material retornaram verdadeiro. Sob RLS, o metadado ficou visível ao simular `object.get_authenticated` e oculto ao simular `object.get_authenticated_info`. A migration 02 só admitia a primeira operação, causando `NoSuchKey` no GET de metadados. [Permissões e operações](https://supabase.com/docs/guides/storage/security/permissions) · [Lista de operações da versão 1.100.1](https://github.com/supabase/storage/blob/v1.100.1/src/http/routes/operations.ts)
+
+`ProjectMaterials` usa o cliente autenticado nas páginas privadas e o cliente sem sessão na página pública. O SDK instalado usa `/object/…` para `.download()` sem transformação e `/object/info/…` para `.info()`. As duas rotas de bytes compartilham a operação de download e leem internamente os metadados na mesma operação. O GET de metadados observado é uma requisição distinta. O código do Portal e o SDK instalado não mostram uma chamada a `.info()` pelo fluxo de galeria. O iniciador dos GETs de metadados e os HTTP 400 reportados nas rotas de bytes ainda exigem correlação separada pela coluna **Initiator** do navegador, horário e ID de requisição nos logs do Storage. [Download privado](https://supabase.com/docs/guides/storage/serving/downloads) · [API de metadados](https://supabase.com/docs/reference/javascript/storage-from-info) · [Rota de bytes](https://github.com/supabase/storage/blob/v1.100.1/src/http/routes/object/getObject.ts) · [Rota de metadados](https://github.com/supabase/storage/blob/v1.100.1/src/http/routes/object/getObjectInfo.ts)
+
+A [migration 14](../supabase/migrations/20261211001400_material_object_info.sql) usa `storage.allow_any_operation(text[])` para admitir exatamente `object.get_authenticated` e `object.get_authenticated_info` nas duas políticas permissivas e nas duas restritivas. O helper normaliza o prefixo `storage.`. As duas operações exigem a mesma autorização para o caminho exato do arquivo. Visitantes só acessam materiais da publicação atual. Estudantes aprovados e vinculados, professores responsáveis e administradores aprovados também acessam materiais privados de versões autorizadas. Listagem, assinatura, HEAD, transformação, escrita direta e operações sem contexto continuam bloqueadas. A migration altera apenas políticas de SELECT. [Helpers do Storage](https://supabase.com/docs/guides/storage/schema/helper-functions)
+
+### Aplicação e homologação após auditoria
+
+Confirme no SQL Editor que `to_regprocedure('storage.allow_any_operation(text[])')` encontra a função. Siga o [procedimento da CLI 3.6.0](./DATABASE.md#aplicação-em-um-projeto-supabase) e confira no dry-run que a única migration pendente é `20261211001400`. Aplique após autorização para o ambiente escolhido.
+
+1. Execute [diagnose_storage_read.sql](../supabase/tests/diagnose_storage_read.sql) no SQL Editor autorizado. Substitua o UUID zero pelo ID do estudante confirmado pelo Auth para a mesma sessão e o caminho de exemplo pelo `storage_path` exato do objeto. O script usa uma transação somente de leitura e simula as operações com RLS ativa. Após a aplicação, ambos os GETs devem admitir o metadado do caminho autorizado. As simulações de listagem, assinatura e ausência de operação devem recusá-lo.
+2. Para a sondagem HTTP, configure `UCE_STORAGE_PROBE_URL` com a origem HTTPS, `UCE_STORAGE_PROBE_PATH` com o caminho exato e `UCE_STORAGE_PROBE_PUBLISHABLE_KEY` com a chave publicável. Forneça sessões de homologação já autorizadas em `UCE_STORAGE_PROBE_STUDENT_JWT`, `UCE_STORAGE_PROBE_TEACHER_JWT`, `UCE_STORAGE_PROBE_ADMIN_JWT` e `UCE_STORAGE_PROBE_OUTSIDER_JWT`. Mantenha os tokens fora do histórico e de mensagens compartilhadas.
+
+```powershell
+$env:UCE_STORAGE_PROBE_ENABLE = '1'
+node tests/storage-http-probe.mjs
+```
+
+A sondagem faz apenas GET e identifica separadamente as duas rotas de download e a rota de metadados. Também verifica a sessão no Auth e a visibilidade da associação no PostgREST. A saída contém status, códigos selecionados, indicadores, ID da requisição quando disponível e MIME e tamanho do arquivo baixado.
+
+| Cenário                                                                      | Aceite HTTP                                                                                 |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| PNG pendente para estudante vinculado, professor responsável e administrador | Metadados e bytes acessíveis. O PNG abre e o tamanho corresponde ao registro.               |
+| PNG pendente para visitante ou estudante sem vínculo                         | Operação de metadados e download recusados.                                                 |
+| PNG e PDF publicados para visitante                                          | Metadados e bytes acessíveis. A galeria abre a imagem e oferece o PDF para download.        |
+| Revisão em andamento                                                         | Materiais da publicação continuam acessíveis. Arquivo novo permanece privado até aprovação. |
+| Listagem, geração de URL assinada e HEAD                                     | Nenhum objeto do bucket disponível por essas operações para o cliente.                      |
+
+Se o GET de metadados passar e o de bytes continuar falhando, use o ID de cada requisição para investigar o download original de forma independente. O aceite do BUG-001 requer a galeria e o download reais após aplicação da migration.

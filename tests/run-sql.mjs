@@ -18,7 +18,10 @@ try {
     create schema storage;
     grant usage on schema auth, storage to anon, authenticated, service_role;
     create function auth.uid() returns uuid language sql stable
-    as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+    as $$ select coalesce(
+      nullif(current_setting('request.jwt.claim.sub', true), ''),
+      nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'
+    )::uuid $$;
     create table auth.users (id uuid primary key, raw_user_meta_data jsonb, is_anonymous boolean default false);
     create table storage.buckets (id text primary key, name text unique, public boolean, file_size_limit bigint, allowed_mime_types text[]);
     create table storage.objects (
@@ -32,7 +35,13 @@ try {
     grant select, insert, update, delete on storage.objects to anon, authenticated, service_role;
     create function storage.allow_only_operation(expected text) returns boolean language sql stable
     as $$ select coalesce(
-      regexp_replace(current_setting('storage.operation', true), '^storage\\.', '') = expected, false
+      nullif(regexp_replace(expected, '^storage\\.', ''), '') =
+      regexp_replace(current_setting('storage.operation', true), '^storage\\.', ''), false
+    ) $$;
+    create function storage.allow_any_operation(expected text[]) returns boolean language sql stable
+    as $$ select exists (
+      select 1 from unnest(expected) as operations(operation)
+      where storage.allow_only_operation(operation)
     ) $$;
   `)
 
@@ -105,6 +114,53 @@ try {
   console.log(
     `Completed ${checks.length} test assertions, transactions rolled back`,
   )
+  const diagnosticFixture = await db.query(`
+    select p.created_by as actor, a.storage_path as path
+    from public.projects p
+    join public.project_assets a on a.version_id = p.published_version_id
+    where a.label = 'Arquivo legado'
+  `)
+  const { actor, path } = diagnosticFixture.rows[0]
+  await db.query(
+    'insert into storage.objects(bucket_id, name) values ($1, $2)',
+    ['uce-project-materials', path],
+  )
+  const diagnosticSql = await readFile(
+    'supabase/tests/diagnose_storage_read.sql',
+    'utf8',
+  )
+  const diagnostic = await db.exec(
+    diagnosticSql
+      .replace('00000000-0000-0000-0000-000000000000', actor)
+      .replace(/(?<=set local uce\.storage_probe_path = ')[^']+/, path),
+  )
+  const report = Object.assign(
+    {},
+    ...diagnostic.flatMap(({ rows }) => rows.slice(0, 1)),
+  )
+  for (const key of [
+    'identidade_json_confere',
+    'pode_ler_versao',
+    'pode_ler_material',
+    'rls_ativa',
+    'metadado_visivel_com_rls',
+    'metadado_visivel_com_prefixo_curto',
+    'helper_aceita_operacao_de_metadados',
+    'metadado_visivel_para_consulta_de_metadados',
+    'metadado_visivel_com_claim_escalar',
+  ]) {
+    if (report[key] !== true)
+      throw new Error(`Unexpected Storage diagnostic: ${key}`)
+  }
+  for (const key of [
+    'metadado_visivel_sem_operacao',
+    'metadado_visivel_para_listagem',
+    'metadado_visivel_para_assinatura',
+  ]) {
+    if (report[key] !== false)
+      throw new Error(`Unexpected Storage diagnostic: ${key}`)
+  }
+  console.log('Read-only Storage diagnostic verified with a synthetic object')
   const demos = await readFile('supabase/seeds/demo.sql', 'utf8')
   await db.exec(demos)
   await db.exec(demos)

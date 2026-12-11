@@ -386,6 +386,50 @@ select pg_temp.check_that(
   exists (select 1 from storage.objects where bucket_id = 'uce-project-materials' and name = current_setting('uce.test_object')),
   'authorized editor can download private material'
 );
+select set_config('request.jwt.claim.sub', '', true);
+select set_config('request.jwt.claims', jsonb_build_object(
+  'sub', pg_temp.fixture('student'), 'role', 'authenticated'
+)::text, true);
+select pg_temp.check_that(
+  auth.uid() = pg_temp.fixture('student')
+  and exists (select 1 from public.project_assets where storage_path = current_setting('uce.test_object'))
+  and exists (select 1 from storage.objects where bucket_id = 'uce-project-materials' and name = current_setting('uce.test_object')),
+  'authorized editor can read the private association and object with JSON claims only'
+);
+select set_config('storage.operation', 'storage.object.get_authenticated_info', true);
+select pg_temp.check_that(
+  exists (select 1 from storage.objects where bucket_id = 'uce-project-materials' and name = current_setting('uce.test_object')),
+  'authorized editor can read private object info with JSON claims only'
+);
+select set_config('request.jwt.claims', '', true);
+select set_config('request.jwt.claim.sub', pg_temp.fixture('admin')::text, true);
+select set_config('storage.operation', 'object.get_authenticated', true);
+select pg_temp.check_that(
+  storage.allow_only_operation('storage.object.get_authenticated')
+  and exists (select 1 from storage.objects where bucket_id = 'uce-project-materials' and name = current_setting('uce.test_object')),
+  'operation prefixes are equivalent and the project administrator can download'
+);
+select set_config('storage.operation', 'object.get_authenticated_info', true);
+select pg_temp.check_that(
+  exists (select 1 from storage.objects where bucket_id = 'uce-project-materials' and name = current_setting('uce.test_object')),
+  'project administrator can read private object info without the storage prefix'
+);
+select set_config('request.jwt.claim.sub', pg_temp.fixture('student')::text, true);
+do $$
+declare attempted_operation text;
+begin
+  foreach attempted_operation in array array[
+    '', 'storage.object.list', 'storage.object.list_v2', 'storage.object.sign_many',
+    'storage.object.head_authenticated_info', 'storage.render.image_authenticated'
+  ] loop
+    perform set_config('storage.operation', attempted_operation, true);
+    perform pg_temp.check_that(
+      not exists (select 1 from storage.objects where bucket_id = 'uce-project-materials' and name = current_setting('uce.test_object')),
+      'select policy rejects ' || coalesce(nullif(attempted_operation, ''), 'an unset Storage operation')
+    );
+  end loop;
+end;
+$$;
 select set_config('storage.operation', 'storage.object.sign', true);
 select pg_temp.check_that(
   not exists (select 1 from storage.objects where bucket_id = 'uce-project-materials' and name = current_setting('uce.test_object')),
@@ -398,6 +442,39 @@ select pg_temp.check_that(
   and not exists (select 1 from public.project_assets where version_id = pg_temp.fixture('revision')),
   'removed participant cannot access pending assets'
 );
+select set_config('storage.operation', 'storage.object.get_authenticated_info', true);
+select pg_temp.check_that(
+  not exists (select 1 from storage.objects where bucket_id = 'uce-project-materials' and name = current_setting('uce.test_object')),
+  'removed participant cannot read private object info'
+);
+
+-- Verify that an unrelated permissive policy cannot bypass the UCE restrictions.
+reset role;
+create policy test_broad_storage_read on storage.objects for select to anon, authenticated using (true);
+set local role authenticated;
+select pg_temp.check_that(
+  not exists (select 1 from storage.objects where bucket_id = 'uce-project-materials' and name = current_setting('uce.test_object')),
+  'restrictive user policy denies private info even with another permissive policy'
+);
+set local role anon;
+select pg_temp.check_that(
+  not exists (select 1 from storage.objects where bucket_id = 'uce-project-materials' and name = current_setting('uce.test_object')),
+  'restrictive visitor policy denies private info even with another permissive policy'
+);
+select set_config('storage.operation', 'storage.object.list', true);
+select pg_temp.check_that(
+  not exists (select 1 from storage.objects where bucket_id = 'uce-project-materials' and name = current_setting('uce.test_original_object')),
+  'restrictive visitor policy denies listing published files even with another permissive policy'
+);
+set local role authenticated;
+select set_config('request.jwt.claim.sub', pg_temp.fixture('student')::text, true);
+select set_config('storage.operation', 'storage.object.sign', true);
+select pg_temp.check_that(
+  not exists (select 1 from storage.objects where bucket_id = 'uce-project-materials' and name = current_setting('uce.test_object')),
+  'restrictive user policy denies signing for the editor even with another permissive policy'
+);
+reset role;
+drop policy test_broad_storage_read on storage.objects;
 
 set local role service_role;
 select set_config('request.jwt.claim.sub', '', true);
@@ -437,6 +514,17 @@ select pg_temp.check_that(
   not exists (select 1 from storage.objects where bucket_id = 'uce-project-materials' and name = current_setting('uce.test_object')),
   'anonymous visitor cannot download pending material'
 );
+select pg_temp.check_that(
+  exists (select 1 from storage.objects where bucket_id = 'uce-project-materials' and name = current_setting('uce.test_original_object')),
+  'anonymous visitor retains the published download while a revision is in review'
+);
+select set_config('storage.operation', 'object.get_authenticated_info', true);
+select pg_temp.check_that(
+  not exists (select 1 from storage.objects where bucket_id = 'uce-project-materials' and name = current_setting('uce.test_object'))
+  and exists (select 1 from storage.objects where bucket_id = 'uce-project-materials' and name = current_setting('uce.test_original_object')),
+  'anonymous visitor sees only the published object info while a revision is in review'
+);
+select set_config('storage.operation', 'storage.object.get_authenticated', true);
 select pg_temp.check_that(
   not exists (select 1 from public.approved_proposals where id = pg_temp.fixture('proposal'))
   and not exists (select 1 from public.published_project_comments where id = pg_temp.fixture('comment')),
@@ -976,9 +1064,20 @@ select pg_temp.check_that(
   exists (select 1 from storage.objects where name = pg_temp.fixture('material_revision')::text || '/' || pg_temp.fixture('replace_upload')::text),
   'responsible professor can download the pending replacement for review'
 );
+select set_config('storage.operation', 'object.get_authenticated_info', true);
+select pg_temp.check_that(
+  exists (select 1 from storage.objects where name = pg_temp.fixture('material_revision')::text || '/' || pg_temp.fixture('replace_upload')::text),
+  'responsible professor can read pending replacement info for review'
+);
 select public.review_project_version(pg_temp.fixture('project'), pg_temp.fixture('material_revision'),
   pg_temp.fixture('material_token'), true);
 set local role anon;
+select pg_temp.check_that(
+  exists (select 1 from storage.objects where name = pg_temp.fixture('material_revision')::text || '/' || pg_temp.fixture('replace_upload')::text)
+  and not exists (select 1 from storage.objects where name = current_setting('uce.test_object')),
+  'approval exposes replacement info and hides the old path from anonymous access'
+);
+select set_config('storage.operation', 'storage.object.get_authenticated', true);
 select pg_temp.check_that(
   exists (select 1 from public.published_project_assets where id = pg_temp.fixture('replacement_asset'))
   and exists (select 1 from storage.objects where name = pg_temp.fixture('material_revision')::text || '/' || pg_temp.fixture('replace_upload')::text)

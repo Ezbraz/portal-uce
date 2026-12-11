@@ -71,4 +71,6 @@ As views `proposal_interest_details` e `project_proposal_details` usam RLS das t
 
 A migration 12 limita `add_project_asset` a links HTTPS e reserva `prepare_material_upload` e `complete_material_upload` à Edge Function autenticada. O banco revalida a edição, a versão e o proprietário da operação. As políticas de download e o bloqueio de gravação direta no Storage continuam vigentes. [Materiais](./MATERIALS.md)
 
+A migration 14 usa a mesma condição de visibilidade para o GET de bytes e o GET de metadados de um caminho exato. As duas políticas restritivas conservam a validação de publicação ou vínculo conforme o papel. Listagem, assinatura, HEAD e gravação direta ficam bloqueados. [BUG-001](./MATERIALS.md#bug-001--diagnóstico-de-leitura-na-homologação-remota)
+
 A migration 13 limita `project_people` à referência de professores aprovados. A RPC `search_project_students` retorna somente UUID e nome de até 12 estudantes aprovados ainda sem vínculo, por prefixo de pelo menos três caracteres. A consulta exige um projeto existente sob responsabilidade do professor ou acesso administrativo, com equipe fora da avaliação. [Fluxo de projetos](./PROJECT_WORKFLOW.md)

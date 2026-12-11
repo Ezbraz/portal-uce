@@ -115,10 +115,10 @@ test(
         return send({ asset }, 201)
       }
       const storagePath =
-        /^\/storage\/v1\/object\/(?:authenticated\/)?uce-project-materials\/(.+)$/.exec(
+        /^\/storage\/v1\/object\/uce-project-materials\/(.+)$/.exec(
           pathname,
         )?.[1]
-      if (storagePath) {
+      if (storagePath && request.method === 'GET') {
         const object = objects.get(storagePath)
         const authorized = assets.some(
           (asset) =>
@@ -127,7 +127,11 @@ test(
               (profile &&
                 ['student', project.teacher, 'admin'].includes(actor))),
         )
-        if (!object || !authorized) return send({}, 404)
+        if (!object || !authorized)
+          return send(
+            { statusCode: '404', error: 'not_found', code: 'NoSuchKey' },
+            400,
+          )
         return response
           .writeHead(200, { 'Content-Type': object.mime })
           .end(object.file)
@@ -884,9 +888,32 @@ test(
     await student.getByRole('button', { name: 'Enviar para avaliação' }).click()
     await confirmSend.getByRole('button', { name: 'Confirmar envio' }).click()
     await student.getByText('Aguardando avaliação', { exact: true }).waitFor()
+    await student
+      .getByRole('button', { name: 'Ampliar Imagem original' })
+      .waitFor()
+    const admin = await login('admin', 'admin')
+    await admin.goto(`${origin}/admin${path}`)
+    await admin
+      .getByRole('button', { name: 'Ampliar Imagem original' })
+      .waitFor()
     await student.goto(`${origin}/estudante${path}/editar`)
     await student.getByText('Edição indisponível').waitFor()
     const visitor = await newPage()
+    const imageInReview = assets.find(({ kind }) => kind === 'image')
+    const materialUrl = `${apiOrigin}/storage/v1/object/uce-project-materials/${imageInReview.storage_path}`
+    for (const [page, bearer] of [
+      [other, 'other'],
+      [visitor, process.env.VITE_SUPABASE_PUBLISHABLE_KEY],
+    ]) {
+      const response = await page.request.get(materialUrl, {
+        headers: {
+          apikey: process.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+          Authorization: `Bearer ${bearer}`,
+        },
+      })
+      assert.equal(response.status(), 400)
+      assert.equal((await response.json()).code, 'NoSuchKey')
+    }
     await visitor.goto(`${origin}${path}`)
     await visitor
       .getByRole('heading', { name: 'Projeto indisponível' })
@@ -1044,7 +1071,6 @@ test(
         .count(),
       0,
     )
-    const admin = await login('admin', 'admin')
     await admin.goto(`${origin}/admin/comentarios`)
     await admin
       .getByText('Comentário aguardando decisão administrativa.')

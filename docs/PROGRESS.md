@@ -82,3 +82,8 @@ Na etapa 06, o solicitante adiou o SMTP personalizado para a etapa 13. A homolog
 - `npm ci`, lint, verificação de tipos e de formatação passaram. O build passou com configuração sintética. A configuração local contém um caminho adicional na URL do Supabase e foi preservada para conferência com o responsável.
 - Passaram 141 verificações SQL em PostgreSQL embarcado e 16 testes de handlers, configuração e Chromium. As 53 verificações axe-core não indicaram violações. O teste de teclado percorreu o diálogo, retornou ao acionador com Escape e confirmou ausência de salvamento ao cancelar.
 - Três testes que exigem a stack Supabase real ficaram pendentes. As treze migrations originais foram preservadas. Não houve alteração remota. [Auditoria](./FINAL_AUDIT.md) · [Testes](./TEST_REPORT.md) · [Homologação](./HOMOLOGATION.md)
+
+## Homologação real e BUG-001
+
+- O solicitante confirmou as 13 migrations, as três Edge Functions, o bucket privado com limite de 5.242.880 bytes, o login dos três perfis e o envio de uma imagem com associação e metadado presentes no Supabase remoto.
+- Os logs e as consultas do solicitante confirmaram a recusa de `object.get_authenticated_info` no Storage remoto. O Dashboard baixou e abriu o PNG. A migration 14 foi preparada para admitir metadados e bytes com a mesma autorização. A aplicação e o aceite HTTP remoto, inclusive a correlação dos erros nas rotas de bytes, permanecem pendentes. [Diagnóstico](./MATERIALS.md#bug-001--diagnóstico-de-leitura-na-homologação-remota)
