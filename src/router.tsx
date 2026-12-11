@@ -1,3 +1,4 @@
+﻿import { ProjectsPage, ProjectDetailsPage } from '@/pages/project-pages'
 import { createBrowserRouter } from 'react-router'
 import { GuestGate, ProtectedArea } from '@/features/auth/access-gates'
 import { AuthLayout } from '@/layouts/auth-layout'
@@ -14,8 +15,6 @@ import { ConfirmEmailPage, ResetPasswordPage } from '@/pages/auth-link-page'
 import { LoginPage, RecoveryRequestPage, SignUpPage } from '@/pages/auth-page'
 import {
   NewProposalPage,
-  ProjectDetailsPage,
-  ProjectsPage,
   ProposalDetailsPage,
   ProposalsPage,
 } from '@/pages/catalog-pages'

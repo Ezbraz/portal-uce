@@ -1,20 +1,16 @@
-import { Plus } from 'lucide-react'
+﻿import { Plus } from 'lucide-react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import { DemoNotice } from '@/components/demo-notice'
 import { EmptyState } from '@/components/content-states'
 import { PageContainer } from '@/components/page-container'
 import { PageHeader } from '@/components/page-header'
-import { ProjectCard } from '@/components/project-card'
+
 import { ProposalCard } from '@/components/proposal-card'
 import { SearchInput } from '@/components/search-input'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
-import {
-  disciplines,
-  isDiscipline,
-} from '@/features/public-content/disciplines'
-import { demoProjects, demoProposals } from '@/fixtures/public-content'
+import { demoProposals } from '@/fixtures/public-content'
 import { NotFoundPage } from '@/pages/not-found-page'
 
 const home = { label: 'Início', to: '/' }
@@ -34,7 +30,7 @@ function useCatalogSearch() {
     params,
     query,
     search: normalizeSearch(query),
-    update(key: 'q' | 'disciplina', value: string) {
+    update(key: 'q', value: string) {
       const next = new URLSearchParams(params)
       if (value) next.set(key, value)
       else next.delete(key)
@@ -46,80 +42,6 @@ function useCatalogSearch() {
       })
     },
   }
-}
-
-export function ProjectsPage() {
-  const { params, query, search, update } = useCatalogSearch()
-  const discipline = params.get('disciplina')
-  const activeDiscipline = isDiscipline(discipline) ? discipline : ''
-  const projects = demoProjects.filter(
-    (project) =>
-      (!activeDiscipline || project.discipline === activeDiscipline) &&
-      normalizeSearch(
-        `${project.title} ${project.description} ${project.topic}`,
-      ).includes(search),
-  )
-  return (
-    <PageContainer className="py-9 sm:py-12">
-      <Breadcrumbs items={[home, { label: 'Projetos' }]} />
-      <PageHeader
-        title="Catálogo de projetos"
-        description="Explore exemplos de iniciativas das disciplinas UCE I, UCE II e UCE III."
-      />
-      <div className="mt-6">
-        <DemoNotice>
-          Catálogo demonstrativo. A consulta aos projetos reais será integrada
-          em uma próxima etapa.
-        </DemoNotice>
-      </div>
-      <div className="my-6 grid gap-4 sm:max-w-2xl sm:grid-cols-[minmax(0,1fr)_13rem]">
-        <SearchInput
-          label="Buscar projetos"
-          value={query}
-          placeholder="Título ou palavra-chave"
-          onChange={(value) => update('q', value)}
-        />
-        <label className="grid gap-2 text-sm font-semibold text-primary">
-          Disciplina
-          <select
-            value={activeDiscipline}
-            onChange={(event) =>
-              update('disciplina', event.currentTarget.value)
-            }
-            className="h-12 min-w-0 rounded-lg border border-input bg-card px-3 text-base font-normal text-foreground"
-          >
-            <option value="">Todas as disciplinas</option>
-            {Object.entries(disciplines).map(([id, { name }]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      {projects.length > 0 ? (
-        <ul
-          aria-label="Projetos demonstrativos"
-          className="grid gap-4 md:grid-cols-2 lg:grid-cols-3"
-        >
-          {projects.map((project) => (
-            <li key={project.id}>
-              <ProjectCard project={project} />
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <EmptyState
-          title="Nenhum projeto encontrado"
-          description="Experimente outro termo ou escolha uma disciplina diferente."
-        />
-      )}
-      <p role="status" className="sr-only">
-        {projects.length}{' '}
-        {projects.length === 1 ? 'projeto encontrado' : 'projetos encontrados'}
-      </p>
-    </PageContainer>
-  )
 }
 
 export function ProposalsPage() {
@@ -179,34 +101,6 @@ export function ProposalsPage() {
           ? 'proposta encontrada'
           : 'propostas encontradas'}
       </p>
-    </PageContainer>
-  )
-}
-
-export function ProjectDetailsPage() {
-  const { id } = useParams()
-  const project = demoProjects.find((item) => item.id === id)
-  if (!project) return <NotFoundPage />
-
-  return (
-    <PageContainer className="py-9 sm:py-12">
-      <Breadcrumbs
-        items={[
-          home,
-          { label: 'Projetos', to: '/projetos' },
-          { label: project.title },
-        ]}
-      />
-      <PageHeader
-        title={project.title}
-        description={project.description}
-        eyebrow={disciplines[project.discipline].name}
-      />
-      <div className="mt-6">
-        <DemoNotice>
-          Projeto demonstrativo. Esta página descreve uma iniciativa fictícia.
-        </DemoNotice>
-      </div>
     </PageContainer>
   )
 }

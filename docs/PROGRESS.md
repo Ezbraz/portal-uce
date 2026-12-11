@@ -6,7 +6,7 @@
 | 02    | Banco de dados e migrations       | Infraestrutura entregue com correções da auditoria 02.1. Seis migrations aplicadas no Supabase remoto, conforme informado pelo solicitante. |
 | 03    | Identidade visual e layout        | Entregue. Sistema visual provisório, componentes, layouts e navegação com conteúdo demonstrativo.                                           |
 | 04    | Autenticação e usuários           | Implementada. Homologação na stack completa e automação de convites privilegiados pendentes.                                                |
-| 05    | Catálogo público                  | Pendente.                                                                                                                                   |
+| 05    | Catálogo público                  | Implementado. Aplicação da migration 07 e homologação HTTP na stack completa pendentes.                                                     |
 | 06    | Cadastro e publicação de projetos | Pendente.                                                                                                                                   |
 | 07    | Comentários                       | Pendente.                                                                                                                                   |
 | 08    | Mural de propostas                | Pendente.                                                                                                                                   |
@@ -34,3 +34,8 @@
 - A suíte Chromium isolada exercitou a interface e o SDK com um servidor HTTP simulado, incluindo cadastro, confirmação, aprovação, desativação, recuperação e expiração de sessão.
 - As seis migrations e as 59 verificações SQL foram executadas novamente em PostgreSQL 17.5 embarcado, incluindo a negação de autoatribuição de privilégios. Auth e Storage foram simulados nessa execução.
 - A suíte de Auth, RLS e Mailpit na stack real continua pendente. O daemon Docker estava indisponível e a CLI local recebeu conexão recusada. O roteiro de homologação e a configuração de e-mails estão em [AUTHENTICATION.md](./AUTHENTICATION.md).
+
+## Validação da etapa 05
+
+- As sete migrations e 61 verificações SQL passaram em PostgreSQL embarcado. A suíte Chromium com API simulada passou por busca, filtros combinados, paginação, detalhes, download e nova tentativa após erro.
+- A migration 07 e os testes HTTP com PostgREST e Storage na stack completa ficam pendentes de homologação. [Catálogo público](./CATALOG.md)

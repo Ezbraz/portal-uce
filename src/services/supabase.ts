@@ -3,12 +3,9 @@ import { isSupabasePublishableKey } from '@/services/supabase-config'
 import type { Database } from '@/types/database.types'
 
 let client: SupabaseClient<Database> | undefined
+let publicClient: SupabaseClient<Database> | undefined
 
-export function getSupabaseClient(): SupabaseClient<Database> {
-  if (client) {
-    return client
-  }
-
+function configuration() {
   const url = import.meta.env.VITE_SUPABASE_URL?.trim()
   const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
   if (!url || !key) {
@@ -23,8 +20,23 @@ export function getSupabaseClient(): SupabaseClient<Database> {
     )
   }
 
+  return { url, key }
+}
+
+export function getSupabaseClient(): SupabaseClient<Database> {
+  if (client) return client
+  const { url, key } = configuration()
   client = createClient<Database>(url, key, {
     auth: { detectSessionInUrl: false },
   })
   return client
+}
+
+export function getPublicSupabaseClient(): SupabaseClient<Database> {
+  if (publicClient) return publicClient
+  const { url, key } = configuration()
+  publicClient = createClient<Database>(url, key, {
+    accessToken: async () => null,
+  })
+  return publicClient
 }

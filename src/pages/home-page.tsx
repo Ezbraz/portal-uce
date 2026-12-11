@@ -1,12 +1,17 @@
 import {
   ArrowRight,
   ArrowUpRight,
+  BookOpen,
   FolderOpen,
   Lightbulb,
   MessageSquare,
 } from 'lucide-react'
 import { Link } from 'react-router'
-import { DemoNotice } from '@/components/demo-notice'
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from '@/components/content-states'
 import { PageContainer } from '@/components/page-container'
 import { ProjectCard } from '@/components/project-card'
 import { SectionHeading } from '@/components/section-heading'
@@ -15,7 +20,11 @@ import {
   disciplines,
   isDiscipline,
 } from '@/features/public-content/disciplines'
-import { demoProjects } from '@/fixtures/public-content'
+import {
+  listDisciplines,
+  listRecentProjects,
+} from '@/features/projects/catalog'
+import { useCatalogQuery } from '@/features/projects/use-catalog-query'
 
 const participation = [
   {
@@ -39,6 +48,8 @@ const participation = [
 ]
 
 export function HomePage() {
+  const disciplineQuery = useCatalogQuery(listDisciplines)
+  const recent = useCatalogQuery(listRecentProjects)
   return (
     <>
       <section aria-labelledby="hero-title" className="border-b">
@@ -107,11 +118,26 @@ export function HomePage() {
             title="Disciplinas de extensão"
             description="Conheça as três disciplinas e explore os projetos de cada uma."
           />
-          <ul className="grid gap-3 md:grid-cols-3 md:gap-4">
-            {Object.keys(disciplines)
-              .filter(isDiscipline)
-              .map((id) => {
-                const { name, icon: Icon } = disciplines[id]
+          {disciplineQuery.result.status === 'loading' ? (
+            <LoadingState label="Carregando disciplinas…" />
+          ) : disciplineQuery.result.status === 'error' ? (
+            <ErrorState
+              title="Disciplinas indisponíveis"
+              description="Tente carregar as disciplinas novamente."
+              onRetry={disciplineQuery.retry}
+            />
+          ) : disciplineQuery.result.data.length === 0 ? (
+            <EmptyState
+              title="Nenhuma disciplina disponível"
+              description="As disciplinas serão exibidas quando estiverem cadastradas."
+            />
+          ) : (
+            <ul className="grid gap-3 md:grid-cols-3 md:gap-4">
+              {disciplineQuery.result.data.map(({ id, name, code }) => {
+                const key = code.toLowerCase()
+                const Icon = isDiscipline(key)
+                  ? disciplines[key].icon
+                  : BookOpen
                 return (
                   <li key={id}>
                     <Link
@@ -134,7 +160,8 @@ export function HomePage() {
                   </li>
                 )
               })}
-          </ul>
+            </ul>
+          )}
         </PageContainer>
       </section>
 
@@ -153,18 +180,28 @@ export function HomePage() {
               </Link>
             }
           />
-          <div className="mb-5">
-            <DemoNotice>
-              Projetos demonstrativos. Os exemplos abaixo são fictícios.
-            </DemoNotice>
-          </div>
-          <ul className="grid gap-4 md:grid-cols-3">
-            {demoProjects.map((project) => (
-              <li key={project.id}>
-                <ProjectCard project={project} headingLevel={3} />
-              </li>
-            ))}
-          </ul>
+          {recent.result.status === 'loading' ? (
+            <LoadingState label="Carregando projetos recentes…" />
+          ) : recent.result.status === 'error' ? (
+            <ErrorState
+              title="Projetos recentes indisponíveis"
+              description="Tente carregar os projetos novamente."
+              onRetry={recent.retry}
+            />
+          ) : recent.result.data.length === 0 ? (
+            <EmptyState
+              title="Ainda não há projetos publicados"
+              description="Os projetos de extensão aparecerão aqui após a publicação."
+            />
+          ) : (
+            <ul className="grid gap-4 md:grid-cols-3">
+              {recent.result.data.map((project) => (
+                <li key={project.id}>
+                  <ProjectCard project={project} headingLevel={3} />
+                </li>
+              ))}
+            </ul>
+          )}
         </PageContainer>
       </section>
 

@@ -15,10 +15,18 @@ const statuses = {
 
 export type ProposalStatus = keyof typeof statuses
 
-export function StatusBadge({ status }: { status: ProposalStatus }) {
-  const { label, style } = statuses[status]
+export function StatusBadge(
+  props: { status: ProposalStatus } | { label: string },
+) {
+  const { label, style } =
+    'status' in props
+      ? statuses[props.status]
+      : { label: props.label, style: 'bg-blue-soft text-primary' }
   return (
-    <Badge variant="outline" className={`border-transparent ${style}`}>
+    <Badge
+      variant="outline"
+      className={`border-transparent ${'label' in props ? 'h-auto max-w-full whitespace-normal' : ''} ${style}`}
+    >
       {label}
     </Badge>
   )

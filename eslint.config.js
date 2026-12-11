@@ -29,5 +29,11 @@ export default defineConfig([
     files: ['tests/auth-browser.test.mjs'],
     languageOptions: { globals: { localStorage: 'readonly' } },
   },
+  {
+    files: ['tests/catalog-browser.test.mjs'],
+    languageOptions: {
+      globals: { document: 'readonly', innerWidth: 'readonly' },
+    },
+  },
   prettier,
 ])

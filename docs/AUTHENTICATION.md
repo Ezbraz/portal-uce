@@ -18,7 +18,7 @@ O SDK persiste a sessão no navegador. O portal diferencia inicialização, cons
 | `/perfil`                                                  | Conta aprovada. Estudantes também consultam e editam seus dados acadêmicos.                  |
 | `/admin/usuarios`                                          | Administrador aprovado. O banco também verifica a autorização em cada consulta e mutação.    |
 
-O catálogo e o mural continuam públicos e usam conteúdo demonstrativo nesta etapa.
+O catálogo e o mural continuam acessíveis sem sessão. O mural conserva conteúdo demonstrativo. [Catálogo público](./CATALOG.md)
 
 ## Cadastro e aprovação
 

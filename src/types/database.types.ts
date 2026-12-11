@@ -853,10 +853,19 @@ export type Database = {
           },
         ]
       }
+      published_project_professors: {
+        Row: {
+          professor_catalog_id: string | null
+          professor_name: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       published_projects: {
         Row: {
           academic_term_id: string | null
           activities: string | null
+          created_at: string | null
           description: string | null
           discipline_id: string | null
           ends_on: string | null
@@ -869,6 +878,7 @@ export type Database = {
           project_stage: string | null
           published_at: string | null
           results: string | null
+          search_text: string | null
           starts_on: string | null
           student_names: string[] | null
           target_audience: string | null

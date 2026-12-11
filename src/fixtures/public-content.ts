@@ -1,33 +1,6 @@
-import type { PublicProject, PublicProposal } from '@/types/public-content'
+﻿import type { PublicProposal } from '@/types/public-content'
 
-// Fictional records for the initial layout. Keep this source separate from future API queries.
-export const demoProjects = [
-  {
-    id: 'mapas-acessiveis',
-    title: 'Mapas acessíveis para a comunidade',
-    description:
-      'Uma proposta de mapas digitais com informações de acessibilidade para facilitar os deslocamentos pelo bairro.',
-    discipline: 'uce-i',
-    topic: 'Acessibilidade',
-  },
-  {
-    id: 'oficinas-digitais',
-    title: 'Oficinas de letramento digital',
-    description:
-      'Atividades práticas para ajudar a comunidade a usar ferramentas digitais no cotidiano com mais autonomia.',
-    discipline: 'uce-ii',
-    topic: 'Educação',
-  },
-  {
-    id: 'biblioteca-comunitaria',
-    title: 'Catálogo para uma biblioteca comunitária',
-    description:
-      'Uma ferramenta simples para organizar acervos e facilitar a consulta de livros por leitores e voluntários.',
-    discipline: 'uce-iii',
-    topic: 'Cultura',
-  },
-] satisfies PublicProject[]
-
+// Fictional proposals for the initial mural layout.
 export const demoProposals = [
   {
     id: 'oficina-seguranca-digital',

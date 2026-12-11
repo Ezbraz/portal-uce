@@ -246,6 +246,12 @@ select pg_temp.check_that(
    where id = pg_temp.fixture('project') and professor_catalog_id = pg_temp.fixture('catalog_professor')),
   'public catalog filters by an opaque professor identifier and exposes approved names and optional fields'
 );
+select pg_temp.check_that(
+  (select created_at is not null and search_text ilike '%UCE I%' and search_text ilike '%Objetivos fictícios%'
+   from public.published_projects where id = pg_temp.fixture('project'))
+  and exists (select 1 from public.published_project_professors where professor_catalog_id = pg_temp.fixture('catalog_professor')),
+  'public catalog exposes registration date, approved search content and professor facet'
+);
 select pg_temp.expect_error(
   $$select enrollment_number from public.profile_academic_data$$, '42501', 'anonymous cannot read academic records'
 );
@@ -332,6 +338,11 @@ select pg_temp.check_that(
     and student_names = array['Conta fictícia other', 'Conta fictícia student']
    from public.published_projects where id = pg_temp.fixture('project')),
   'published professor, roster, and names remain frozen during review'
+);
+select pg_temp.check_that(
+  (select search_text not ilike '%Descrição ainda privada%'
+   from public.published_projects where id = pg_temp.fixture('project')),
+  'catalog search does not include the pending revision'
 );
 select pg_temp.check_that(
   not exists (select 1 from storage.objects where bucket_id = 'uce-project-materials' and name = current_setting('uce.test_object')),
