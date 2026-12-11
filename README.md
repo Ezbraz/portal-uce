@@ -15,9 +15,13 @@ Abra `http://localhost:5173`. Se a porta estiver ocupada, use o endereço exibid
 
 ## Variáveis de ambiente
 
-A página inicial funciona sem Supabase. Quando a integração for configurada, copie `.env.example` para `.env.local` e preencha `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` com os valores públicos do projeto Supabase. No PowerShell, use `Copy-Item .env.example .env.local`.
+A página inicial funciona sem Supabase. Para usar o cliente tipado em `src/services/supabase.ts`, copie `.env.example` para `.env.local` e preencha `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` com os valores públicos do projeto Supabase. No PowerShell, use `Copy-Item .env.example .env.local`. O cliente é criado sob demanda e informa quando faltam variáveis. Use a chave no formato `sb_publishable_…`.
 
-O Vite inclui as variáveis `VITE_*` no código entregue ao navegador. Mantenha chaves secretas, tokens administrativos e a chave `service_role` fora do frontend e dos arquivos versionados. O acesso aos dados deverá ser controlado por políticas de Row Level Security (RLS).
+O Vite inclui as variáveis `VITE_*` usadas no código entregue ao navegador. Mantenha chaves secretas, tokens administrativos e a chave `service_role` fora do frontend e dos arquivos versionados. As migrations controlam o acesso por RLS, grants e operações protegidas.
+
+## Banco de dados
+
+Consulte o [modelo e procedimento de migrations](docs/DATABASE.md), a [matriz de permissões](docs/PERMISSIONS.md), a [rastreabilidade provisória dos requisitos](docs/REQUIREMENTS.md) e o [progresso](docs/PROGRESS.md).
 
 ## Comandos
 

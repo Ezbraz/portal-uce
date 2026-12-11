@@ -1,0 +1,376 @@
+-- Run as postgres against an isolated, migrated local database. All fixtures roll back.
+begin;
+
+create function pg_temp.check_that(condition boolean, description text)
+returns void language plpgsql as $$
+begin
+  if condition is not true then
+    raise exception 'Test failed: %', description;
+  end if;
+  raise notice 'OK: %', description;
+end;
+$$;
+
+create function pg_temp.expect_error(command text, expected_state text, description text)
+returns void language plpgsql as $$
+begin
+  execute command;
+  raise exception 'Test failed: % did not raise %', description, expected_state;
+exception when others then
+  if sqlstate <> expected_state then
+    raise;
+  end if;
+  raise notice 'OK: % [%]', description, expected_state;
+end;
+$$;
+
+create function pg_temp.fixture(name text)
+returns uuid language sql stable as $$
+  select current_setting('uce.test_' || name)::uuid;
+$$;
+
+select set_config('uce.test_student', gen_random_uuid()::text, true),
+       set_config('uce.test_other', gen_random_uuid()::text, true),
+       set_config('uce.test_professor', gen_random_uuid()::text, true),
+       set_config('uce.test_unassigned', gen_random_uuid()::text, true),
+       set_config('uce.test_admin', gen_random_uuid()::text, true),
+       set_config('uce.test_pending', gen_random_uuid()::text, true),
+       set_config('uce.test_disabled', gen_random_uuid()::text, true),
+       set_config('uce.test_term', gen_random_uuid()::text, true);
+
+insert into auth.users (id, raw_user_meta_data, is_anonymous)
+select pg_temp.fixture(n),
+       jsonb_build_object('display_name', 'Conta fictícia ' || n, 'role', 'admin', 'status', 'approved'),
+       false
+from unnest(array['student', 'other', 'professor', 'unassigned', 'admin', 'pending', 'disabled']) as n;
+
+select pg_temp.check_that(
+  (select count(*) = 7 and bool_and(role = 'student' and status = 'pending') from public.profiles
+   where id in (select pg_temp.fixture(n)
+                from unnest(array['student', 'other', 'professor', 'unassigned', 'admin', 'pending', 'disabled']) as n)),
+  'Auth metadata cannot set role or status'
+);
+select pg_temp.check_that(
+  (select count(*) = 3 from public.disciplines where code in ('UCE-I', 'UCE-II', 'UCE-III')),
+  'reference discipline seed'
+);
+
+update public.profiles set role = 'admin', status = 'approved' where id = pg_temp.fixture('admin');
+insert into public.academic_terms (id, code, starts_on, ends_on)
+values (pg_temp.fixture('term'), 'TEST-' || left(pg_temp.fixture('term')::text, 12), '2026-08-10', '2026-12-18');
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', pg_temp.fixture('admin')::text, true);
+select public.set_account_access(pg_temp.fixture('professor'), 'professor', 'approved');
+select public.set_account_access(pg_temp.fixture('unassigned'), 'professor', 'approved');
+select public.set_account_access(pg_temp.fixture('student'), 'student', 'approved');
+select public.set_account_access(pg_temp.fixture('other'), 'student', 'approved');
+select public.set_account_access(pg_temp.fixture('disabled'), 'student', 'disabled');
+select pg_temp.expect_error(
+  $$select public.set_account_access(pg_temp.fixture('admin'), 'student', 'disabled')$$,
+  '42501', 'admin cannot change own role or status'
+);
+
+select set_config('request.jwt.claim.sub', pg_temp.fixture('pending')::text, true);
+select pg_temp.expect_error(
+  $$update public.profiles set role = 'admin', status = 'approved' where id = auth.uid()$$,
+  '42501', 'direct self-promotion denied'
+);
+select pg_temp.expect_error(
+  $$select public.set_account_access(auth.uid(), 'admin', 'approved')$$,
+  '42501', 'RPC self-promotion denied'
+);
+select pg_temp.expect_error(
+  $$select public.create_project((select id from public.disciplines where code = 'UCE-I'),
+                                pg_temp.fixture('term'), pg_temp.fixture('professor'))$$,
+  '42501', 'pending student cannot create project'
+);
+
+select set_config('request.jwt.claim.sub', pg_temp.fixture('student')::text, true);
+insert into public.profile_academic_data (profile_id, enrollment_number) values (auth.uid(), 'FICTICIA-01');
+select pg_temp.expect_error(
+  $$select public.create_project((select id from public.disciplines where code = 'UCE-I'),
+                                gen_random_uuid(), pg_temp.fixture('professor'))$$,
+  '23503', 'foreign key requires existing academic term'
+);
+select set_config('uce.test_project', public.create_project(
+  (select id from public.disciplines where code = 'UCE-I'), pg_temp.fixture('term'), pg_temp.fixture('professor')
+)::text, true);
+select set_config('uce.test_version', working_version_id::text, true)
+from public.projects where id = pg_temp.fixture('project');
+select set_config('uce.test_second_project', public.create_project(
+  (select id from public.disciplines where code = 'UCE-II'), pg_temp.fixture('term'), pg_temp.fixture('professor')
+)::text, true);
+reset role;
+select pg_temp.expect_error(
+  $$update public.projects set working_version_id = pg_temp.fixture('version') where id = pg_temp.fixture('second_project')$$,
+  '23503', 'a project cannot reference another project version'
+);
+set local role authenticated;
+select pg_temp.check_that(
+  (select count(*) = 1 and bool_and(can_edit)
+   from public.project_members where project_id = pg_temp.fixture('project') and profile_id = auth.uid()),
+  'project creation adds creator and editable draft'
+);
+select pg_temp.expect_error(
+  $$select public.submit_project_version(pg_temp.fixture('project'), pg_temp.fixture('version'))$$,
+  '23514', 'incomplete draft cannot be submitted'
+);
+select public.save_project_version(pg_temp.fixture('project'), pg_temp.fixture('version'),
+                                   'Primeira versão', 'Descrição fictícia', 'Objetivos fictícios');
+select public.add_project_asset(pg_temp.fixture('project'), pg_temp.fixture('version'), 'link',
+                                'Material inicial', 'https://example.invalid/publicacao');
+
+select set_config('request.jwt.claim.sub', pg_temp.fixture('other')::text, true);
+select pg_temp.check_that(
+  not exists (select 1 from public.projects where id = pg_temp.fixture('project'))
+  and not exists (select 1 from public.profile_academic_data where profile_id = pg_temp.fixture('student')),
+  'other student cannot read private project or academic data'
+);
+select pg_temp.expect_error(
+  $$select public.save_project_version(pg_temp.fixture('project'), pg_temp.fixture('version'),
+                                       'Sem acesso', 'Descrição fictícia', 'Objetivos fictícios')$$,
+  '42501', 'other student cannot edit the project'
+);
+select pg_temp.expect_error(
+  $$insert into public.project_members (project_id, profile_id, can_edit)
+    values (pg_temp.fixture('project'), auth.uid(), true)$$,
+  '42501', 'student cannot grant themselves membership'
+);
+select pg_temp.expect_error(
+  $$update public.project_versions set status = 'approved' where id = pg_temp.fixture('version')$$,
+  '42501', 'direct status changes are denied'
+);
+select set_config('request.jwt.claim.sub', pg_temp.fixture('professor')::text, true);
+select public.set_project_member(pg_temp.fixture('project'), pg_temp.fixture('other'));
+select set_config('request.jwt.claim.sub', pg_temp.fixture('other')::text, true);
+select pg_temp.check_that(
+  exists (select 1 from public.projects where id = pg_temp.fixture('project')),
+  'an authorized member without edit rights can read the project'
+);
+select pg_temp.expect_error(
+  $$select public.save_project_version(pg_temp.fixture('project'), pg_temp.fixture('version'),
+                                       'Sem acesso', 'Descrição fictícia', 'Objetivos fictícios')$$,
+  '42501', 'read-only member cannot edit the project'
+);
+select set_config('request.jwt.claim.sub', pg_temp.fixture('professor')::text, true);
+select public.set_project_member(pg_temp.fixture('project'), pg_temp.fixture('other'), true);
+select set_config('request.jwt.claim.sub', pg_temp.fixture('other')::text, true);
+select public.save_project_version(pg_temp.fixture('project'), pg_temp.fixture('version'),
+                                   'Primeira versão', 'Descrição de outro membro autorizado', 'Objetivos fictícios');
+
+select set_config('request.jwt.claim.sub', pg_temp.fixture('student')::text, true);
+select set_config('uce.test_token', public.submit_project_version(
+  pg_temp.fixture('project'), pg_temp.fixture('version')
+)::text, true);
+select set_config('request.jwt.claim.sub', pg_temp.fixture('professor')::text, true);
+select pg_temp.expect_error(
+  $$select public.set_project_member(pg_temp.fixture('project'), pg_temp.fixture('other'), remove_member => true)$$,
+  '23514', 'roster is locked during review'
+);
+select set_config('request.jwt.claim.sub', pg_temp.fixture('student')::text, true);
+select pg_temp.expect_error(
+  $$select public.save_project_version(pg_temp.fixture('project'), pg_temp.fixture('version'),
+                                       'Em análise', 'Descrição fictícia', 'Objetivos fictícios')$$,
+  '23514', 'submitted versions cannot be edited'
+);
+select set_config('request.jwt.claim.sub', pg_temp.fixture('unassigned')::text, true);
+select pg_temp.expect_error(
+  $$select public.review_project_version(pg_temp.fixture('project'), pg_temp.fixture('version'),
+                                         pg_temp.fixture('token'), true)$$,
+  '42501', 'unassigned professor cannot approve'
+);
+
+set local role anon;
+select set_config('request.jwt.claim.sub', '', true);
+select pg_temp.check_that(
+  not exists (select 1 from public.published_projects where id = pg_temp.fixture('project'))
+  and not exists (select 1 from public.published_project_assets where project_id = pg_temp.fixture('project')),
+  'anonymous visitor cannot see pending project or assets'
+);
+select pg_temp.expect_error($$select * from public.project_versions$$, '42501', 'anonymous private version read denied');
+select pg_temp.expect_error(
+  $$select public.receive_proposal('topic_suggestion', 'Sugestão', 'Descrição fictícia')$$,
+  '42501', 'anonymous direct form RPC denied'
+);
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', pg_temp.fixture('professor')::text, true);
+select public.review_project_version(pg_temp.fixture('project'), pg_temp.fixture('version'),
+                                     pg_temp.fixture('token'), false, 'Esclarecer a metodologia');
+select pg_temp.check_that(
+  (select status = 'changes_requested' from public.project_versions where id = pg_temp.fixture('version')),
+  'review can request changes'
+);
+select set_config('request.jwt.claim.sub', pg_temp.fixture('student')::text, true);
+select public.save_project_version(pg_temp.fixture('project'), pg_temp.fixture('version'),
+                                   'Primeira versão', 'Descrição revisada', 'Objetivos fictícios', 'Metodologia fictícia');
+select set_config('uce.test_new_token', public.submit_project_version(
+  pg_temp.fixture('project'), pg_temp.fixture('version')
+)::text, true);
+select set_config('request.jwt.claim.sub', pg_temp.fixture('professor')::text, true);
+select pg_temp.expect_error(
+  $$select public.review_project_version(pg_temp.fixture('project'), pg_temp.fixture('version'),
+                                         pg_temp.fixture('token'), true)$$,
+  '23514', 'stale review token denied after resubmission'
+);
+select public.review_project_version(pg_temp.fixture('project'), pg_temp.fixture('version'),
+                                     pg_temp.fixture('new_token'), true);
+
+select set_config('request.jwt.claim.sub', pg_temp.fixture('student')::text, true);
+select set_config('uce.test_revision', public.open_project_revision(pg_temp.fixture('project'))::text, true);
+select public.save_project_version(pg_temp.fixture('project'), pg_temp.fixture('revision'),
+                                   'Segunda versão', 'Descrição ainda privada', 'Objetivos fictícios');
+select set_config('uce.test_object', pg_temp.fixture('revision')::text || '/' || gen_random_uuid()::text, true);
+
+reset role;
+insert into storage.objects (bucket_id, name, metadata)
+values ('uce-project-materials', current_setting('uce.test_object'), '{"mimetype":"application/pdf"}');
+set local role authenticated;
+select public.add_project_asset(pg_temp.fixture('project'), pg_temp.fixture('revision'),
+                                'document', 'Documento em revisão', null, current_setting('uce.test_object'));
+select set_config('uce.test_revision_token', public.submit_project_version(
+  pg_temp.fixture('project'), pg_temp.fixture('revision')
+)::text, true);
+select set_config('storage.operation', 'storage.object.get_authenticated', true);
+select pg_temp.check_that(
+  exists (select 1 from storage.objects where bucket_id = 'uce-project-materials' and name = current_setting('uce.test_object')),
+  'authorized editor can download private material'
+);
+select set_config('storage.operation', 'storage.object.sign', true);
+select pg_temp.check_that(
+  not exists (select 1 from storage.objects where bucket_id = 'uce-project-materials' and name = current_setting('uce.test_object')),
+  'editor cannot create a shareable signed URL'
+);
+
+set local role service_role;
+select set_config('request.jwt.claim.sub', '', true);
+select pg_temp.expect_error(
+  $$select public.receive_proposal('topic_suggestion', 'Contato inválido', 'Descrição fictícia', null, 'inválido')$$,
+  '23514', 'invalid contact aborts proposal ingress'
+);
+select set_config('uce.test_comment', public.receive_comment(pg_temp.fixture('project'), 'Visitante fictício', 'Comentário fictício')::text, true);
+select set_config('uce.test_proposal', public.receive_proposal(
+  'topic_suggestion', 'Proposta fictícia', 'Descrição pública fictícia', 'Contato fictício', 'contato@example.invalid'
+)::text, true);
+select set_config('uce.test_pending_proposal', public.receive_proposal(
+  'project_service_request', 'Solicitação fictícia', 'Descrição pendente'
+)::text, true);
+
+set local role anon;
+select set_config('storage.operation', 'storage.object.get_authenticated', true);
+select pg_temp.check_that(
+  (select title = 'Primeira versão' and version_id = pg_temp.fixture('version')
+   from public.published_projects where id = pg_temp.fixture('project'))
+  and (select count(*) = 1 and bool_and(version_id = pg_temp.fixture('version'))
+       from public.published_project_assets where project_id = pg_temp.fixture('project')),
+  'published content and assets remain unchanged during revision'
+);
+select pg_temp.check_that(
+  not exists (select 1 from storage.objects where bucket_id = 'uce-project-materials' and name = current_setting('uce.test_object')),
+  'anonymous visitor cannot download pending material'
+);
+select pg_temp.check_that(
+  not exists (select 1 from public.approved_proposals where id = pg_temp.fixture('proposal'))
+  and not exists (select 1 from public.published_project_comments where id = pg_temp.fixture('comment')),
+  'anonymous visitor cannot see pending comment or proposal'
+);
+select pg_temp.expect_error($$select * from public.proposal_contacts$$, '42501', 'anonymous cannot read private contacts');
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', pg_temp.fixture('unassigned')::text, true);
+select pg_temp.expect_error(
+  $$select public.moderate_comment(pg_temp.fixture('comment'), true)$$, '42501', 'unassigned professor cannot moderate comment'
+);
+select pg_temp.expect_error(
+  $$select public.moderate_proposal(pg_temp.fixture('proposal'), true)$$, '42501', 'professor cannot moderate proposal'
+);
+select set_config('request.jwt.claim.sub', pg_temp.fixture('professor')::text, true);
+select public.moderate_comment(pg_temp.fixture('comment'), true);
+select public.review_project_version(pg_temp.fixture('project'), pg_temp.fixture('revision'),
+                                     pg_temp.fixture('revision_token'), true);
+select set_config('request.jwt.claim.sub', pg_temp.fixture('admin')::text, true);
+select public.moderate_proposal(pg_temp.fixture('proposal'), true);
+select pg_temp.check_that(
+  (select contact_email = 'contato@example.invalid' from public.proposal_contacts where proposal_id = pg_temp.fixture('proposal')),
+  'administrator can consult private contact'
+);
+
+set local role anon;
+select set_config('request.jwt.claim.sub', '', true);
+select pg_temp.check_that(
+  (select title = 'Segunda versão' from public.published_projects where id = pg_temp.fixture('project'))
+  and exists (select 1 from public.published_project_comments where id = pg_temp.fixture('comment'))
+  and (select development_stage = 'available' from public.approved_proposals where id = pg_temp.fixture('proposal'))
+  and not exists (select 1 from public.approved_proposals where id = pg_temp.fixture('pending_proposal')),
+  'only reviewed replacement, moderated comment, and approved proposal become public'
+);
+select pg_temp.check_that(
+  exists (select 1 from storage.objects where bucket_id = 'uce-project-materials' and name = current_setting('uce.test_object')),
+  'published material can be downloaded with the visitor role'
+);
+select pg_temp.expect_error(
+  $$select contact_email from public.approved_proposals$$, '42703', 'public projection has no contact column'
+);
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', pg_temp.fixture('student')::text, true);
+select pg_temp.check_that(
+  not exists (select 1 from public.proposal_contacts where proposal_id = pg_temp.fixture('proposal')),
+  'student cannot read private proposal contact'
+);
+insert into public.interests (proposal_id) values (pg_temp.fixture('proposal'));
+select pg_temp.expect_error(
+  $$insert into public.interests (proposal_id) values (pg_temp.fixture('proposal'))$$,
+  '23505', 'interest cannot be duplicated'
+);
+select pg_temp.expect_error(
+  $$insert into public.interests (proposal_id) values (pg_temp.fixture('pending_proposal'))$$,
+  '42501', 'interest requires an approved proposal'
+);
+select pg_temp.check_that(
+  (select count(*) = 1 and bool_and(profile_id = auth.uid()) from public.interests where proposal_id = pg_temp.fixture('proposal')),
+  'student sees own interest'
+);
+select set_config('request.jwt.claim.sub', pg_temp.fixture('disabled')::text, true);
+select pg_temp.expect_error(
+  $$insert into public.interests (proposal_id) values (pg_temp.fixture('proposal'))$$,
+  '42501', 'disabled student cannot express interest'
+);
+select set_config('request.jwt.claim.sub', pg_temp.fixture('unassigned')::text, true);
+select pg_temp.check_that(
+  not exists (select 1 from public.interests where proposal_id = pg_temp.fixture('proposal')),
+  'professor cannot inspect another user’s interest'
+);
+select pg_temp.expect_error(
+  $$select public.select_proposal(pg_temp.fixture('proposal'), pg_temp.fixture('project'))$$,
+  '42501', 'unassigned professor cannot select a proposal for the project'
+);
+select set_config('request.jwt.claim.sub', pg_temp.fixture('professor')::text, true);
+insert into public.interests (proposal_id) values (pg_temp.fixture('proposal'));
+select public.select_proposal(pg_temp.fixture('proposal'), pg_temp.fixture('project'));
+select pg_temp.expect_error(
+  $$select public.advance_proposal(pg_temp.fixture('proposal'), 'completed')$$,
+  '23514', 'proposal stages cannot be skipped'
+);
+select public.advance_proposal(pg_temp.fixture('proposal'), 'in_development');
+select public.advance_proposal(pg_temp.fixture('proposal'), 'completed');
+select set_config('request.jwt.claim.sub', pg_temp.fixture('admin')::text, true);
+select pg_temp.check_that(
+  (select count(*) = 2 from public.interests where proposal_id = pg_temp.fixture('proposal'))
+  and (select development_stage = 'completed' from public.approved_proposals where id = pg_temp.fixture('proposal')),
+  'admin sees all interests and proposal has completed its workflow'
+);
+select public.set_account_access(pg_temp.fixture('other'), 'student', 'disabled');
+select set_config('request.jwt.claim.sub', pg_temp.fixture('other')::text, true);
+select pg_temp.check_that(
+  not exists (select 1 from public.projects where id = pg_temp.fixture('project')),
+  'disabled member loses private project access despite retaining membership'
+);
+select pg_temp.expect_error(
+  $$select public.open_project_revision(pg_temp.fixture('project'))$$,
+  '42501', 'disabled editor cannot open a new version'
+);
+
+reset role;
+rollback;
