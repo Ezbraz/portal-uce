@@ -2,7 +2,7 @@
 
 `/propostas` consulta `approved_proposals` com o cliente anônimo. Cada palavra da busca precisa aparecer no título ou na descrição. A busca aceita até oito palavras de uma entrada de até 120 caracteres, ignora maiúsculas e minúsculas e segue a comparação de acentos do banco. Só letras e números passam para as expressões PostgREST. Os parâmetros `q`, `tipo`, `situacao`, `ordem` e `pagina` preservam a consulta. A listagem usa contagem exata, páginas de 12 registros e ordenação por data de envio com desempate por ID.
 
-`/propostas/:id` consulta a mesma projeção por UUID. O detalhe mostra título, descrição, tipo, data de envio (UTC) e situação de desenvolvimento. Propostas pendentes, rejeitadas ou inexistentes ficam indisponíveis. O React renderiza os textos dos visitantes como texto. A manifestação de interesse está prevista para a etapa 09.
+`/propostas/:id` consulta a mesma projeção por UUID. O detalhe mostra título, descrição, tipo, data de envio (UTC) e situação de desenvolvimento. Propostas pendentes, rejeitadas ou inexistentes ficam indisponíveis. O React renderiza os textos dos visitantes como texto. O detalhe também permite manifestar interesse com uma conta elegível e mostra o vínculo quando o projeto está publicado. [Interesse, seleção e desenvolvimento](./INTERESTS_AND_SELECTION.md)
 
 ## Recebimento e moderação
 

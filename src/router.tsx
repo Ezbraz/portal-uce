@@ -26,6 +26,8 @@ import {
   ProposalsPage,
 } from '@/pages/proposal-pages'
 import { ProposalsModerationPage } from '@/pages/proposals-moderation-page'
+import { InterestsPage } from '@/pages/interests-page'
+import { ProposalSelectionPage } from '@/pages/proposal-selection-page'
 import { HomePage } from '@/pages/home-page'
 import { NotFoundPage } from '@/pages/not-found-page'
 
@@ -121,6 +123,11 @@ export const router = createBrowserRouter([
         element: <ProtectedArea role="student" />,
         children: [
           {
+            path: 'estudante/interesses',
+            Component: InterestsPage,
+            handle: { title: 'Meus interesses' },
+          },
+          {
             path: 'estudante/projetos',
             Component: WorkspaceProjectsPage,
             handle: { title: 'Meus projetos' },
@@ -151,6 +158,16 @@ export const router = createBrowserRouter([
         element: <ProtectedArea role="professor" />,
         children: [
           {
+            path: 'professor/interesses',
+            Component: InterestsPage,
+            handle: { title: 'Meus interesses' },
+          },
+          {
+            path: 'professor/propostas',
+            Component: ProposalSelectionPage,
+            handle: { title: 'Seleção de propostas' },
+          },
+          {
             path: 'professor/comentarios',
             Component: CommentsModerationPage,
             handle: { title: 'Comentários' },
@@ -180,6 +197,16 @@ export const router = createBrowserRouter([
       {
         element: <ProtectedArea role="admin" />,
         children: [
+          {
+            path: 'admin/interesses',
+            Component: InterestsPage,
+            handle: { title: 'Manifestações de interesse' },
+          },
+          {
+            path: 'admin/propostas/selecionar',
+            Component: ProposalSelectionPage,
+            handle: { title: 'Seleção de propostas' },
+          },
           {
             path: 'admin/propostas',
             Component: ProposalsModerationPage,

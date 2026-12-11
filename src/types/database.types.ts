@@ -791,6 +791,100 @@ export type Database = {
         }
         Relationships: []
       }
+      project_proposal_details: {
+        Row: {
+          development_stage:
+            Database['public']['Enums']['proposal_stage'] | null
+          kind: Database['public']['Enums']['proposal_kind'] | null
+          project_id: string | null
+          proposal_id: string | null
+          title: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: 'proposal_projects_project_id_fkey'
+            columns: ['project_id']
+            isOneToOne: false
+            referencedRelation: 'projects'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'proposal_projects_project_id_fkey'
+            columns: ['project_id']
+            isOneToOne: false
+            referencedRelation: 'published_project_assets'
+            referencedColumns: ['project_id']
+          },
+          {
+            foreignKeyName: 'proposal_projects_project_id_fkey'
+            columns: ['project_id']
+            isOneToOne: false
+            referencedRelation: 'published_projects'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'proposal_projects_proposal_id_fkey'
+            columns: ['proposal_id']
+            isOneToOne: true
+            referencedRelation: 'approved_proposals'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'proposal_projects_proposal_id_fkey'
+            columns: ['proposal_id']
+            isOneToOne: true
+            referencedRelation: 'proposals'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      proposal_interest_details: {
+        Row: {
+          created_at: string | null
+          description: string | null
+          development_stage:
+            Database['public']['Enums']['proposal_stage'] | null
+          display_name: string | null
+          id: string | null
+          kind: Database['public']['Enums']['proposal_kind'] | null
+          profile_id: string | null
+          proposal_id: string | null
+          role: Database['public']['Enums']['account_role'] | null
+          title: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: 'interests_profile_id_fkey'
+            columns: ['profile_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'interests_profile_id_fkey'
+            columns: ['profile_id']
+            isOneToOne: false
+            referencedRelation: 'project_people'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'interests_proposal_id_fkey'
+            columns: ['proposal_id']
+            isOneToOne: false
+            referencedRelation: 'approved_proposals'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'interests_proposal_id_fkey'
+            columns: ['proposal_id']
+            isOneToOne: false
+            referencedRelation: 'proposals'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       published_project_assets: {
         Row: {
           created_at: string | null
@@ -900,6 +994,50 @@ export type Database = {
             columns: ['discipline_id']
             isOneToOne: false
             referencedRelation: 'disciplines'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      published_proposal_projects: {
+        Row: {
+          project_id: string | null
+          proposal_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: 'proposal_projects_project_id_fkey'
+            columns: ['project_id']
+            isOneToOne: false
+            referencedRelation: 'projects'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'proposal_projects_project_id_fkey'
+            columns: ['project_id']
+            isOneToOne: false
+            referencedRelation: 'published_project_assets'
+            referencedColumns: ['project_id']
+          },
+          {
+            foreignKeyName: 'proposal_projects_project_id_fkey'
+            columns: ['project_id']
+            isOneToOne: false
+            referencedRelation: 'published_projects'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'proposal_projects_proposal_id_fkey'
+            columns: ['proposal_id']
+            isOneToOne: true
+            referencedRelation: 'approved_proposals'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'proposal_projects_proposal_id_fkey'
+            columns: ['proposal_id']
+            isOneToOne: true
+            referencedRelation: 'proposals'
             referencedColumns: ['id']
           },
         ]

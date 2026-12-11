@@ -136,18 +136,6 @@ export function WorkspaceHomePage() {
           </Button>
         ))}
       </div>
-      {area.sections.length > 0 && (
-        <section aria-label="Próximas etapas" className="grid gap-3">
-          <h2 className="text-xl font-semibold text-primary">
-            Seções previstas
-          </h2>
-          <ul className="list-inside list-disc space-y-2 text-muted-foreground">
-            {area.sections.map((section) => (
-              <li key={section}>{section}</li>
-            ))}
-          </ul>
-        </section>
-      )}
     </div>
   )
 }

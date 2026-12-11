@@ -57,8 +57,9 @@ export function proposalFilters(params: URLSearchParams) {
 export async function listProposals(
   filters: ReturnType<typeof proposalFilters>,
   signal: AbortSignal,
+  client = getPublicSupabaseClient(),
 ) {
-  const query = getPublicSupabaseClient()
+  const query = client
     .from('approved_proposals')
     .select(publicFields, { count: 'exact' })
   if (filters.kind) query.eq('kind', filters.kind)

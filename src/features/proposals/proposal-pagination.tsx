@@ -5,10 +5,12 @@ export function ProposalPagination({
   page,
   count,
   onChange,
+  label = 'Paginação de propostas',
 }: {
   page: number
   count: number
   onChange: (page: number) => void
+  label?: string
 }) {
   const pages = Math.max(1, Math.ceil(count / proposalPageSize))
   if (page > pages)
@@ -19,10 +21,7 @@ export function ProposalPagination({
     )
   if (pages === 1) return null
   return (
-    <nav
-      aria-label="Paginação de propostas"
-      className="flex flex-wrap items-center gap-3"
-    >
+    <nav aria-label={label} className="flex flex-wrap items-center gap-3">
       <Button
         type="button"
         variant="outline"

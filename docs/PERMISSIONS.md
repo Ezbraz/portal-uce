@@ -66,3 +66,5 @@ A etapa 06 acrescenta três RPCs. `read_project_team` consulta a equipe do proje
 Os envios passam pelas Edge Functions `receive-comment` e `receive-proposal`. As RPCs `ingest_public_comment` e `ingest_public_proposal` exigem credencial de servidor, aplicam cotas persistentes independentes e chamam as RPCs de recebimento para gravar o conteúdo como pendente. [Comentários e moderação](./COMMENTS.md) · [Mural de propostas](./PROPOSALS.md)
 
 A etapa 07 revoga a execução direta de `save_project_version`, `save_project_details` e `submit_project_version` pelos papéis da API. `save_project_work` continua a usá-las internamente após verificar a versão esperada.
+
+As views `proposal_interest_details` e `project_proposal_details` usam RLS das tabelas de origem por meio de `security_invoker`. A view `published_proposal_projects` é legível por visitantes e limita os dados aos IDs dos vínculos entre propostas aprovadas e projetos publicados. [Interesse, seleção e desenvolvimento](./INTERESTS_AND_SELECTION.md)

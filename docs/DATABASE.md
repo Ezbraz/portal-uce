@@ -55,6 +55,8 @@ Chaves de entidade e referências usam UUID. `project_members` tem chave compost
 
 As views `published_projects`, `published_project_assets`, `published_project_comments` e `approved_proposals` são a superfície pública. O catálogo exibe o professor responsável e os estudantes participantes da versão publicada. Para filtrar por professor, use igualdade em `professor_catalog_id`, um UUID estável separado do ID de Auth. IDs de contas, matrículas, e-mails, contatos, permissões de membros, pareceres e ponteiros de trabalho ficam fora dessas projeções. O nome informado no comentário faz parte do conteúdo que pode ser publicado após moderação.
 
+`published_proposal_projects` acrescenta somente os UUIDs dos vínculos entre as duas projeções públicas. As views privadas `proposal_interest_details` e `project_proposal_details` mantêm a RLS das tabelas de origem. [Interesse, seleção e desenvolvimento](./INTERESTS_AND_SELECTION.md)
+
 ## Estados e decisões provisórias
 
 - Disciplina e período são definidos na criação do projeto e permanecem fixos. A criação exige um professor aprovado e inclui o estudante criador. Um administrador pode reatribuir o professor. A primeira aprovação disponibiliza o projeto no catálogo e futuras revisões preservam a divulgação existente.

@@ -19,9 +19,15 @@ const profiles = Object.fromEntries(
     ['other', 'professor', 5],
     ['admin', 'admin', 6],
     ['member', 'student', 7],
+    ['pending', 'student', 8],
   ].map(([name, role, number]) => [
     name,
-    { id: id(number), display_name: name, role, status: 'approved' },
+    {
+      id: id(number),
+      display_name: name,
+      role,
+      status: name === 'pending' ? 'pending' : 'approved',
+    },
   ]),
 )
 
@@ -43,6 +49,9 @@ test(
     const comments = []
     let failCommentRequest = false
     const proposals = []
+    const interests = []
+    let failInterestRequest = false
+    let concurrentInterest = false
     let failProposalRequest = false
     const requests = []
     const api = createServer(async (request, response) => {
@@ -102,6 +111,39 @@ test(
       const denied = () =>
         send({ code: '42501', message: 'Denied by fixture' }, 403)
       const resource = pathname.split('/').at(-1)
+      const matchParam = (field, value) =>
+        !searchParams.has(field) || searchParams.get(field) === `eq.${value}`
+      if (resource === 'interests' && request.method === 'POST') {
+        if (failInterestRequest)
+          return send({ code: 'TEST', message: 'Unavailable' }, 503)
+        if (
+          profile?.status !== 'approved' ||
+          !['student', 'professor'].includes(profile.role) ||
+          Object.keys(body).join() !== 'proposal_id' ||
+          !proposals.some(
+            ({ id, moderation_status }) =>
+              id === body.proposal_id && moderation_status === 'approved',
+          )
+        )
+          return denied()
+        if (
+          interests.some(
+            (row) =>
+              row.profile_id === profile.id &&
+              row.proposal_id === body.proposal_id,
+          )
+        )
+          return send({ code: '23505' }, 409)
+        interests.push({
+          id: id(500 + interests.length),
+          profile_id: profile.id,
+          proposal_id: body.proposal_id,
+          created_at: '2026-12-11T12:00:00Z',
+        })
+        return concurrentInterest
+          ? send({ code: '23505' }, 409)
+          : send(null, 201)
+      }
       if (pathname === '/functions/v1/receive-proposal') {
         if (failProposalRequest)
           return send({ code: 'temporarily_unavailable' }, 503)
@@ -148,6 +190,33 @@ test(
       }
       if (pathname.includes('/rpc/')) {
         requests.push([resource, body])
+        if (['select_proposal', 'advance_proposal'].includes(resource)) {
+          const row = proposals.find(({ id }) => id === body.target_proposal_id)
+          if (
+            !canReview ||
+            (resource === 'select_proposal'
+              ? body.target_project_id
+              : row?.project_id) !== project.id
+          )
+            return denied()
+          if (
+            resource === 'select_proposal' &&
+            row?.moderation_status === 'approved' &&
+            row.development_stage === 'available'
+          ) {
+            row.development_stage = 'under_evaluation'
+            row.project_id = project.id
+          } else if (
+            resource === 'advance_proposal' &&
+            ((row.development_stage === 'under_evaluation' &&
+              body.next_stage === 'in_development') ||
+              (row.development_stage === 'in_development' &&
+                body.next_stage === 'completed'))
+          ) {
+            row.development_stage = body.next_stage
+          } else return send({ code: '23514' }, 400)
+          return send(null)
+        }
         if (resource === 'moderate_proposal') {
           const proposal = proposals.find(
             ({ id }) => id === body.target_proposal_id,
@@ -307,6 +376,75 @@ test(
         return denied()
       }
       switch (resource) {
+        case 'interests':
+          return send(
+            interests.filter(
+              (row) =>
+                row.profile_id === profile?.id &&
+                matchParam('proposal_id', row.proposal_id),
+            ),
+          )
+        case 'proposal_interest_details': {
+          const rows = interests
+            .filter(
+              (row) =>
+                (actor === 'admin' || row.profile_id === profile?.id) &&
+                matchParam('profile_id', row.profile_id),
+            )
+            .map((row) => {
+              const { title, description, kind, development_stage } =
+                proposals.find(({ id }) => id === row.proposal_id)
+              const { display_name, role } = Object.values(profiles).find(
+                ({ id }) => id === row.profile_id,
+              )
+              return {
+                ...row,
+                title,
+                description,
+                kind,
+                development_stage,
+                display_name,
+                role,
+              }
+            })
+            .filter(
+              (row) =>
+                matchParam('role', row.role) &&
+                matchParam('kind', row.kind) &&
+                matchParam('development_stage', row.development_stage),
+            )
+          return sendComments(rows)
+        }
+        case 'published_proposal_projects':
+          return send(
+            published
+              ? proposals
+                  .filter(
+                    (row) =>
+                      row.project_id === project.id &&
+                      row.moderation_status === 'approved' &&
+                      matchParam('proposal_id', row.id),
+                  )
+                  .map((row) => ({ project_id: row.project_id }))
+              : [],
+          )
+        case 'project_proposal_details':
+          return sendComments(
+            canRead
+              ? proposals
+                  .filter(
+                    (row) =>
+                      row.project_id === project.id &&
+                      matchParam('project_id', row.project_id),
+                  )
+                  .map((row) => ({
+                    proposal_id: row.id,
+                    title: row.title,
+                    kind: row.kind,
+                    development_stage: row.development_stage,
+                  }))
+              : [],
+          )
         case 'approved_proposals':
         case 'proposals': {
           const isPublic = resource === 'approved_proposals'
@@ -760,5 +898,116 @@ test(
     await visitor.getByText('Página 2 de 2').waitFor()
     await visitor.getByRole('link', { name: 'Tema teste' }).waitFor()
     assert.equal(new URL(visitor.url()).searchParams.get('pagina'), '2')
+
+    const proposalPath = `/propostas/${proposals[0].id}`
+    await visitor.goto(`${origin}${proposalPath}`)
+    await visitor.getByRole('link', { name: 'Entre na sua conta' }).waitFor()
+    assert.equal(
+      await visitor
+        .getByRole('button', { name: 'Manifestar interesse' })
+        .count(),
+      0,
+    )
+    const pending = await login('pending', 'aguardando-aprovacao')
+    await pending.goto(`${origin}${proposalPath}`)
+    await pending
+      .getByText('Sua conta aguarda aprovação.', { exact: false })
+      .waitFor()
+    assert.equal(
+      await pending
+        .getByRole('button', { name: 'Manifestar interesse' })
+        .count(),
+      0,
+    )
+
+    await student.goto(`${origin}${proposalPath}`)
+    const interestButton = student.getByRole('button', {
+      name: 'Manifestar interesse',
+    })
+    failInterestRequest = true
+    await interestButton.click()
+    await student
+      .getByText('Não foi possível confirmar o registro.', { exact: false })
+      .waitFor()
+    failInterestRequest = false
+    await interestButton.click()
+    await student.getByText('Interesse registrado com sucesso.').waitFor()
+    await student.reload()
+    await student
+      .getByText('Você já manifestou interesse nesta proposta.')
+      .waitFor()
+    await student.getByRole('link', { name: 'Ver meus interesses' }).click()
+    await student.getByRole('link', { name: 'Tema teste' }).waitFor()
+    await other.goto(`${origin}/professor/interesses`)
+    await other.getByText('Nenhum interesse encontrado').waitFor()
+
+    await teacher.goto(`${origin}${proposalPath}`)
+    concurrentInterest = true
+    await teacher.getByRole('button', { name: 'Manifestar interesse' }).click()
+    await teacher
+      .getByText('Você já manifestou interesse nesta proposta.')
+      .waitFor()
+    concurrentInterest = false
+    await teacher.getByRole('link', { name: 'Ver meus interesses' }).click()
+    await teacher.getByRole('link', { name: 'Tema teste' }).waitFor()
+    await admin.goto(`${origin}/admin/interesses`)
+    const records = admin.getByRole('list', {
+      name: 'Manifestações de interesse',
+    })
+    await records.getByText('student', { exact: false }).waitFor()
+    await records.getByText('teacher', { exact: false }).waitFor()
+    await admin.getByLabel('Papel', { exact: true }).selectOption('professor')
+    await records.getByText('teacher', { exact: false }).waitFor()
+    assert.equal(
+      await records.getByText('student', { exact: false }).count(),
+      0,
+    )
+
+    await other.goto(`${origin}/professor/propostas`)
+    await other.getByText('Nenhum projeto autorizado').waitFor()
+    assert.ok(
+      await other
+        .getByRole('button', { name: 'Selecionar proposta' })
+        .first()
+        .isDisabled(),
+    )
+    await teacher.goto(`${origin}/professor/propostas`)
+    await teacher.getByLabel('Projeto para vínculo').selectOption(project.id)
+    await teacher
+      .getByRole('listitem')
+      .filter({ has: teacher.getByRole('link', { name: 'Tema teste' }) })
+      .getByRole('button', { name: 'Selecionar proposta' })
+      .click()
+    await teacher
+      .getByText('“Tema teste” vinculada ao projeto e em avaliação.')
+      .waitFor()
+    await teacher.getByRole('link', { name: 'Abrir projeto vinculado' }).click()
+    await teacher
+      .getByRole('button', { name: 'Iniciar desenvolvimento' })
+      .click()
+    await teacher
+      .getByText('Situação atualizada para “Em desenvolvimento”.')
+      .waitFor()
+    await visitor.reload()
+    await visitor.getByText('Em desenvolvimento', { exact: true }).waitFor()
+    const publicProject = visitor.getByRole('link', {
+      name: 'Ver projeto vinculado',
+    })
+    await publicProject.waitFor()
+    assert.equal(await publicProject.getAttribute('href'), path)
+    await teacher.getByRole('button', { name: 'Concluir proposta' }).click()
+    await teacher.getByText('Situação atualizada para “Concluída”.').waitFor()
+    await admin.goto(`${origin}/admin/propostas/selecionar`)
+    await admin.getByLabel('Projeto para vínculo').selectOption(project.id)
+    await admin
+      .getByRole('listitem')
+      .filter({
+        has: admin.getByRole('link', { name: 'Mural paginado 1', exact: true }),
+      })
+      .getByRole('button', { name: 'Selecionar proposta' })
+      .click()
+    await admin
+      .getByText('“Mural paginado 1” vinculada ao projeto e em avaliação.')
+      .waitFor()
   },
 )

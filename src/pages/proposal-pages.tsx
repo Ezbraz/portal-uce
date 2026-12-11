@@ -18,6 +18,10 @@ import { Choice } from '@/features/projects/workflow-ui'
 import { ProposalForm } from '@/features/proposals/proposal-form'
 import { ProposalPagination } from '@/features/proposals/proposal-pagination'
 import {
+  ProposalInterest,
+  PublicProposalProject,
+} from '@/features/proposals/proposal-interest'
+import {
   listProposals,
   proposalDate,
   proposalFilters,
@@ -254,18 +258,12 @@ export function ProposalDetailsPage() {
               {proposal.description}
             </p>
           </section>
-          <section
-            aria-labelledby="interesse-proposta"
-            className="border-t pt-5"
-          >
-            <h2 id="interesse-proposta" className="font-semibold text-primary">
-              Manifestação de interesse
-            </h2>
-            <p className="mt-2 text-sm text-muted-foreground">
-              O registro de interesse pelo portal será disponibilizado em uma
-              próxima etapa.
-            </p>
-          </section>
+          {proposal.id && (
+            <>
+              <PublicProposalProject proposal={proposal.id} />
+              <ProposalInterest proposal={proposal.id} />
+            </>
+          )}
         </article>
       ) : (
         <EmptyState

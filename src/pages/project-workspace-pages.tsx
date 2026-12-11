@@ -38,6 +38,7 @@ import {
   type Workspace,
 } from '@/features/projects/workspace'
 import { useAuth } from '@/hooks/use-auth'
+import { ProjectProposals } from '@/features/proposals/project-proposals'
 
 export function WorkspaceProjectsPage() {
   const { state } = useAuth()
@@ -457,6 +458,11 @@ function ProjectWorkspace({
             {!student && (
               <ReviewPanel workspace={workspace} onChange={onChange} />
             )}
+            <ProjectProposals
+              key={project.id}
+              project={project.id}
+              canAdvance={!student}
+            />
             <TeamPanel
               workspace={workspace}
               canManage={!student}

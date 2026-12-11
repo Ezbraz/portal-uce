@@ -1,7 +1,7 @@
 import { NavLink } from 'react-router'
 import { cn } from '@/lib/utils'
 
-export type NavigationItem = { label: string; to: string }
+export type NavigationItem = { label: string; to: string; end?: boolean }
 
 type NavigationProps = {
   items: readonly NavigationItem[]
@@ -19,10 +19,10 @@ export function Navigation({
   return (
     <nav aria-label={label}>
       <ul className={cn('flex gap-1', vertical && 'flex-col')}>
-        {items.map(({ label, to }) => (
+        {items.map(({ label, to, end }) => (
           <li key={to}>
             <NavLink
-              end={to === '/'}
+              end={end ?? to === '/'}
               to={to}
               onClick={onNavigate}
               className={({ isActive }) =>

@@ -14,24 +14,14 @@ export function DashboardLayout({
   role: keyof typeof privateAreas
   children: ReactNode
 }) {
-  const { title, sections, links } = privateAreas[role]
+  const { title, links } = privateAreas[role]
   const workspaceNavigation = [
-    { to: `/${role}`, label: 'Visão geral' },
+    { to: `/${role}`, label: 'Visão geral', end: true },
     ...links,
     ...(role === 'admin' ? [{ to: '/admin/usuarios', label: 'Usuários' }] : []),
     { to: '/perfil', label: 'Meu perfil' },
     { to: '/', label: 'Voltar ao portal' },
   ]
-  const workspaceSections = (
-    <section aria-label={`Seções de ${title}`} className="space-y-3">
-      <p className="font-semibold text-primary">Seções previstas</p>
-      <ul className="space-y-3 text-sm text-muted-foreground">
-        {sections.map((section) => (
-          <li key={section}>{section}</li>
-        ))}
-      </ul>
-    </section>
-  )
   return (
     <div className="min-h-svh">
       <header className="border-b bg-card">
@@ -44,12 +34,7 @@ export function DashboardLayout({
             items={workspaceNavigation}
             title={`Área de ${title}`}
           >
-            {(close) => (
-              <>
-                {workspaceSections}
-                <SignOutButton onSuccess={close} />
-              </>
-            )}
+            {(close) => <SignOutButton onSuccess={close} />}
           </MobileNavigation>
         </PageContainer>
       </header>
@@ -65,7 +50,6 @@ export function DashboardLayout({
             label="Navegação do portal"
             vertical
           />
-          {workspaceSections}
         </aside>
         <main id="conteudo" tabIndex={-1} className="min-w-0">
           <PageContainer className="py-10">{children}</PageContainer>

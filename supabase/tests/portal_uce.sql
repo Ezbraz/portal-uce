@@ -461,6 +461,14 @@ select pg_temp.check_that(
 );
 insert into public.interests (proposal_id) values (pg_temp.fixture('proposal'));
 select pg_temp.expect_error(
+  $$insert into public.interests (proposal_id, profile_id) values (pg_temp.fixture('proposal'), pg_temp.fixture('professor'))$$,
+  '42501', 'student cannot register interest for someone else'
+);
+select pg_temp.expect_error(
+  $$insert into public.interests (proposal_id, created_at) values (pg_temp.fixture('proposal'), '2000-01-01T00:00:00Z')$$,
+  '42501', 'student cannot set the interest timestamp'
+);
+select pg_temp.expect_error(
   $$insert into public.interests (proposal_id) values (pg_temp.fixture('proposal'))$$,
   '23505', 'interest cannot be duplicated'
 );
@@ -479,7 +487,8 @@ select pg_temp.expect_error(
 );
 select set_config('request.jwt.claim.sub', pg_temp.fixture('professor')::text, true);
 select pg_temp.check_that(
-  not exists (select 1 from public.interests where proposal_id = pg_temp.fixture('proposal')),
+  not exists (select 1 from public.interests where proposal_id = pg_temp.fixture('proposal'))
+  and not exists (select 1 from public.proposal_interest_details where proposal_id = pg_temp.fixture('proposal')),
   'professor cannot inspect another user’s interest'
 );
 select pg_temp.expect_error(
@@ -489,12 +498,36 @@ select pg_temp.expect_error(
 select set_config('request.jwt.claim.sub', pg_temp.fixture('unassigned')::text, true);
 insert into public.interests (proposal_id) values (pg_temp.fixture('proposal'));
 select public.select_proposal(pg_temp.fixture('proposal'), pg_temp.fixture('project'));
+select pg_temp.check_that(
+  (select development_stage = 'under_evaluation' from public.project_proposal_details
+   where proposal_id = pg_temp.fixture('proposal') and project_id = pg_temp.fixture('project'))
+  and (select selected_by = auth.uid() from public.proposal_projects
+       where proposal_id = pg_temp.fixture('proposal')),
+  'selection records its author and makes evaluation visible in the authorized project'
+);
+select pg_temp.expect_error(
+  $$select public.select_proposal(pg_temp.fixture('proposal'), pg_temp.fixture('project'))$$,
+  '23514', 'a selected proposal cannot be selected again'
+);
 select pg_temp.expect_error(
   $$select public.advance_proposal(pg_temp.fixture('proposal'), 'completed')$$,
   '23514', 'proposal stages cannot be skipped'
 );
 select public.advance_proposal(pg_temp.fixture('proposal'), 'in_development');
 select public.advance_proposal(pg_temp.fixture('proposal'), 'completed');
+select pg_temp.expect_error(
+  $$select public.advance_proposal(pg_temp.fixture('proposal'), 'in_development')$$,
+  '23514', 'completed proposals cannot regress'
+);
+select set_config('request.jwt.claim.sub', pg_temp.fixture('professor')::text, true);
+select pg_temp.expect_error(
+  $$select public.advance_proposal(pg_temp.fixture('proposal'), 'in_development')$$,
+  '42501', 'unassigned professor cannot advance a proposal'
+);
+select pg_temp.check_that(
+  not exists (select 1 from public.project_proposal_details where project_id = pg_temp.fixture('project')),
+  'unassigned professor cannot read the private project proposal view'
+);
 select set_config('request.jwt.claim.sub', pg_temp.fixture('admin')::text, true);
 select pg_temp.check_that(
   (select count(*) = 2 from public.interests where proposal_id = pg_temp.fixture('proposal'))
@@ -733,6 +766,58 @@ select pg_temp.check_that(
   exists (select 1 from public.approved_proposals where id = pg_temp.fixture('stage8_theme'))
   and not exists (select 1 from public.approved_proposals where id = pg_temp.fixture('stage8_service')),
   'public mural includes approved proposal and excludes rejected proposal'
+);
+
+select pg_temp.expect_error(
+  $$select * from public.proposal_interest_details$$,
+  '42501', 'anonymous cannot read the private interest view'
+);
+select pg_temp.expect_error(
+  $$insert into public.interests (proposal_id) values (pg_temp.fixture('proposal'))$$,
+  '42501', 'anonymous cannot register interest'
+);
+select pg_temp.check_that(
+  (select project_id = pg_temp.fixture('project') from public.published_proposal_projects
+   where proposal_id = pg_temp.fixture('proposal')),
+  'anonymous can see a public proposal linked to a published project'
+);
+select pg_temp.expect_error(
+  $$select selected_by from public.published_proposal_projects$$,
+  '42703', 'public link view does not expose selection author'
+);
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', pg_temp.fixture('pending')::text, true);
+select pg_temp.expect_error(
+  $$insert into public.interests (proposal_id) values (pg_temp.fixture('stage8_theme'))$$,
+  '42501', 'pending account cannot register interest'
+);
+select set_config('request.jwt.claim.sub', pg_temp.fixture('student')::text, true);
+select pg_temp.expect_error(
+  $$select public.select_proposal(pg_temp.fixture('stage8_theme'), pg_temp.fixture('second_project'))$$,
+  '42501', 'student cannot select a proposal'
+);
+select set_config('request.jwt.claim.sub', pg_temp.fixture('admin')::text, true);
+select pg_temp.check_that(
+  (select count(*) = 2 and bool_and(created_at is not null and display_name is not null)
+   from public.proposal_interest_details where proposal_id = pg_temp.fixture('proposal')),
+  'administrator reads interest participants and dates'
+);
+select pg_temp.expect_error(
+  $$select public.advance_proposal(pg_temp.fixture('stage8_theme'), 'completed')$$,
+  '42501', 'administrator cannot advance an unlinked proposal directly'
+);
+select public.select_proposal(pg_temp.fixture('stage8_theme'), pg_temp.fixture('second_project'));
+select pg_temp.check_that(
+  (select development_stage = 'under_evaluation' from public.project_proposal_details
+   where proposal_id = pg_temp.fixture('stage8_theme'))
+  and not exists (select 1 from public.interests where proposal_id = pg_temp.fixture('stage8_theme')),
+  'administrator can select a proposal for a draft project without prior interest'
+);
+set local role anon;
+select pg_temp.check_that(
+  not exists (select 1 from public.published_proposal_projects where proposal_id = pg_temp.fixture('stage8_theme')),
+  'draft project link stays private even when its proposal is public'
 );
 reset role;
 rollback;
