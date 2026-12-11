@@ -23,6 +23,8 @@ export function getSupabaseClient(): SupabaseClient<Database> {
     )
   }
 
-  client = createClient<Database>(url, key)
+  client = createClient<Database>(url, key, {
+    auth: { detectSessionInUrl: false },
+  })
   return client
 }

@@ -42,8 +42,8 @@ O menu móvel oferece acionador identificado, foco contido, fechamento por Escap
 ## Layouts e rotas
 
 - `PublicLayout` envolve a inicial, as listagens e detalhes de projetos e propostas, o formulário futuro de propostas, a página Sobre e a 404. Catálogo e mural podem ser consultados como visitante. A busca e o filtro de disciplina operam sobre os exemplos de `src/fixtures/public-content.ts`.
-- `AuthLayout` serve `/entrar`, `/cadastro` e `/recuperar-senha` com avisos provisórios. Essas rotas apresentam a estrutura visual da etapa seguinte.
-- `DashboardLayout` prepara navegação lateral, painel móvel e seções previstas para estudante, professor e administrador. A integração deverá montar o layout somente após verificar a sessão, a situação da conta e o papel. As rotas `/estudante`, `/professor` e `/admin` redirecionam para o aviso em `/entrar`.
+- `AuthLayout` serve os fluxos de entrada, cadastro, confirmação, recuperação e situação da conta.
+- `DashboardLayout` combina navegação lateral, painel móvel e seções específicas de cada papel. A etapa 04 monta o layout após verificar a sessão, a situação da conta e o papel. [Autenticação e rotas](./AUTHENTICATION.md)
 
 Nesta etapa, o conteúdo acadêmico demonstrativo fica isolado das futuras consultas ao Supabase. A inicial, o catálogo e o mural funcionam localmente com os dados de exemplo.
 

@@ -9,7 +9,7 @@ import tseslint from 'typescript-eslint'
 export default defineConfig([
   globalIgnores(['dist', 'dist-ssr', 'coverage', '.idea', '.vercel']),
   {
-    files: ['**/*.{js,ts,tsx}'],
+    files: ['**/*.{js,mjs,ts,tsx}'],
     extends: [js.configs.recommended, tseslint.configs.recommended],
   },
   {
@@ -20,10 +20,14 @@ export default defineConfig([
     },
   },
   {
-    files: ['vite.config.ts', 'eslint.config.js'],
+    files: ['vite.config.ts', 'eslint.config.js', 'tests/**/*.mjs'],
     languageOptions: {
       globals: globals.node,
     },
+  },
+  {
+    files: ['tests/auth-browser.test.mjs'],
+    languageOptions: { globals: { localStorage: 'readonly' } },
   },
   prettier,
 ])

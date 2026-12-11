@@ -1,10 +1,17 @@
-import { createBrowserRouter, redirect } from 'react-router'
+import { createBrowserRouter } from 'react-router'
+import { GuestGate, ProtectedArea } from '@/features/auth/access-gates'
 import { AuthLayout } from '@/layouts/auth-layout'
 import { PublicLayout } from '@/layouts/public-layout'
 import { RootLayout, RouteError, RouteLoading } from '@/layouts/root-layout'
-import { privateAreas } from '@/lib/navigation'
 import { AboutPage } from '@/pages/about-page'
-import { AuthPage } from '@/pages/auth-page'
+import {
+  AccountProfilePage,
+  AccountStatusPage,
+  WorkspaceHomePage,
+} from '@/pages/account-page'
+import { AdminUsersPage } from '@/pages/admin-users-page'
+import { ConfirmEmailPage, ResetPasswordPage } from '@/pages/auth-link-page'
+import { LoginPage, RecoveryRequestPage, SignUpPage } from '@/pages/auth-page'
 import {
   NewProposalPage,
   ProjectDetailsPage,
@@ -61,23 +68,93 @@ export const router = createBrowserRouter([
       {
         Component: AuthLayout,
         children: [
-          { path: 'entrar', Component: AuthPage, handle: { title: 'Entrar' } },
           {
-            path: 'cadastro',
-            Component: AuthPage,
-            handle: { title: 'Criar conta' },
+            Component: GuestGate,
+            children: [
+              {
+                path: 'entrar',
+                Component: LoginPage,
+                handle: { title: 'Entrar' },
+              },
+              {
+                path: 'cadastro',
+                Component: SignUpPage,
+                handle: { title: 'Criar conta' },
+              },
+            ],
           },
           {
             path: 'recuperar-senha',
-            Component: AuthPage,
+            Component: RecoveryRequestPage,
             handle: { title: 'Recuperar senha' },
+          },
+          {
+            path: 'redefinir-senha',
+            Component: ResetPasswordPage,
+            handle: { title: 'Redefinir senha' },
+          },
+          {
+            path: 'confirmar-email',
+            Component: ConfirmEmailPage,
+            handle: { title: 'Confirmar e-mail' },
+          },
+          {
+            path: 'aguardando-aprovacao',
+            Component: AccountStatusPage,
+            handle: { title: 'Aguardando aprovação' },
+          },
+          {
+            path: 'situacao-conta',
+            Component: AccountStatusPage,
+            handle: { title: 'Situação da conta' },
           },
         ],
       },
-      ...Object.keys(privateAreas).map((area) => ({
-        path: area,
-        loader: () => redirect(`/entrar?area=${area}`),
-      })),
+      {
+        element: <ProtectedArea role="student" />,
+        children: [
+          {
+            path: 'estudante',
+            Component: WorkspaceHomePage,
+            handle: { title: 'Estudante' },
+          },
+        ],
+      },
+      {
+        element: <ProtectedArea role="professor" />,
+        children: [
+          {
+            path: 'professor',
+            Component: WorkspaceHomePage,
+            handle: { title: 'Professor' },
+          },
+        ],
+      },
+      {
+        element: <ProtectedArea role="admin" />,
+        children: [
+          {
+            path: 'admin',
+            Component: WorkspaceHomePage,
+            handle: { title: 'Administração' },
+          },
+          {
+            path: 'admin/usuarios',
+            Component: AdminUsersPage,
+            handle: { title: 'Usuários' },
+          },
+        ],
+      },
+      {
+        Component: ProtectedArea,
+        children: [
+          {
+            path: 'perfil',
+            Component: AccountProfilePage,
+            handle: { title: 'Meu perfil' },
+          },
+        ],
+      },
     ],
   },
 ])

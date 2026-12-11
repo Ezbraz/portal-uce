@@ -1,10 +1,8 @@
-import { LogIn } from 'lucide-react'
-import { Link } from 'react-router'
 import { MobileNavigation } from '@/components/mobile-navigation'
 import { Navigation } from '@/components/navigation'
 import { PageContainer } from '@/components/page-container'
 import { PortalBrand } from '@/components/portal-brand'
-import { Button } from '@/components/ui/button'
+import { AccountActions } from '@/features/auth/account-actions'
 import { publicNavigation } from '@/lib/navigation'
 
 export function Header() {
@@ -15,23 +13,11 @@ export function Header() {
         <div className="hidden lg:block">
           <Navigation items={publicNavigation} label="Navegação principal" />
         </div>
-        <Button
-          asChild
-          variant="outline"
-          className="hidden h-11 gap-2 bg-card px-4 font-semibold lg:inline-flex"
-        >
-          <Link to="/entrar">
-            <LogIn aria-hidden="true" /> Entrar
-          </Link>
-        </Button>
+        <div className="hidden lg:block">
+          <AccountActions />
+        </div>
         <MobileNavigation items={publicNavigation}>
-          {(close) => (
-            <Button asChild className="h-11 justify-start gap-2 px-3">
-              <Link to="/entrar" onClick={close}>
-                <LogIn aria-hidden="true" /> Entrar
-              </Link>
-            </Button>
-          )}
+          {(close) => <AccountActions onNavigate={close} />}
         </MobileNavigation>
       </PageContainer>
     </header>

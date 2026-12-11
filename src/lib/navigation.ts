@@ -16,6 +16,6 @@ export const privateAreas = {
   },
   admin: {
     title: 'Administração',
-    sections: ['Usuários', 'Projetos', 'Moderação'],
+    sections: ['Projetos', 'Moderação'],
   },
 } as const
