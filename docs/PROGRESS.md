@@ -9,7 +9,7 @@
 | 05    | Catálogo público                  | Implementado. Aplicação da migration 07 e homologação HTTP na stack completa pendentes.                                                     |
 | 06    | Cadastro e publicação de projetos | Implementada. Migration 08 e homologação Supabase completa pendentes.                                                                       |
 | 07    | Comentários                       | Implementada. Migration 09, publicação da Edge Function e homologação na stack completa pendentes.                                          |
-| 08    | Mural de propostas                | Pendente.                                                                                                                                   |
+| 08    | Mural de propostas                | Implementada. Migration 10, publicação da função e homologação na stack completa pendentes.                                                 |
 | 09    | Interesse e seleção               | Pendente.                                                                                                                                   |
 | 10    | Imagens e documentos              | Pendente.                                                                                                                                   |
 | 11    | Refinamento visual                | Pendente.                                                                                                                                   |
@@ -52,3 +52,9 @@ Na etapa 06, o solicitante adiou o SMTP personalizado para a etapa 13. A homolog
 - As nove migrations e 85 verificações SQL passaram em PostgreSQL 17.5 embarcado via PGlite, com Auth e Storage simulados. A suíte verificou ingresso restrito, estado pendente, aprovação, rejeição, cotas persistentes e recusa das três RPCs diretas de projetos.
 - Passaram três testes do handler com requisições HTTP simuladas e três suítes em Chromium com API simulada em loopback. O navegador exercitou envio público, falha e nova tentativa, aprovação pelo responsável, rejeição administrativa e renderização de marcação como texto, junto das regressões de autenticação, catálogo e publicação.
 - A publicação da função, a homologação HTTP da stack Supabase e os testes reais de concorrência e carga continuam pendentes. [Comentários e moderação](./COMMENTS.md)
+
+## Validação da etapa 08
+
+- As dez migrations e 97 verificações SQL passaram em PostgreSQL 17.5 via PGlite, com Auth e Storage simulados. A cobertura inclui ingresso, privacidade de contatos, cotas, moderação e regressões de projetos e comentários.
+- Os testes de handlers e as suítes Chromium em loopback executaram o ingresso dos dois tipos, Unicode literal e escapado, falha e nova tentativa, moderação, filtros e paginação. O teste que requer a stack Supabase local permanece pendente.
+- A publicação da Edge Function, a homologação com o Supabase completo e os testes de carga e concorrência real estão pendentes. [Mural de propostas](./PROPOSALS.md)

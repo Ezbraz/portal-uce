@@ -1,4 +1,3 @@
-const maxBytes = 20 * 1024
 export class IngressError extends Error {
   constructor(status, code) {
     super(code)
@@ -7,7 +6,7 @@ export class IngressError extends Error {
   }
 }
 
-async function readJson(request) {
+async function readJson(request, maxBytes) {
   if (
     request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !==
     'application/json'
@@ -44,7 +43,7 @@ async function readJson(request) {
   }
 }
 
-export function publicIngress({ origins, accept }) {
+export function publicIngress({ origins, accept, maxBytes = 20 * 1024 }) {
   return async (request) => {
     const origin = request.headers.get('origin')
     const allowed = origin !== null && origins.has(origin)
@@ -68,7 +67,7 @@ export function publicIngress({ origins, accept }) {
     if (request.method !== 'POST')
       return json(405, 'method_not_allowed', { Allow: 'POST, OPTIONS' })
     try {
-      const outcome = await accept(await readJson(request))
+      const outcome = await accept(await readJson(request, maxBytes))
       if (outcome === 'accepted') return json(202, 'accepted')
       if (outcome === 'rate_limited')
         return json(429, 'rate_limited', {
@@ -81,6 +80,31 @@ export function publicIngress({ origins, accept }) {
       if (cause instanceof IngressError) return json(cause.status, cause.code)
       return json(503, 'temporarily_unavailable')
     }
+  }
+}
+
+export function ingressEnvironment(env) {
+  const origins = new Set(
+    (env.get('UCE_PUBLIC_INGRESS_ORIGINS') ?? '')
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean),
+  )
+  let secret
+  try {
+    secret = JSON.parse(env.get('SUPABASE_SECRET_KEYS') ?? '{}').default
+  } catch {
+    // Legacy installations can use the injected service role key.
+  }
+  return {
+    origins,
+    rpc: serverRpc({
+      baseUrl: env.get('SUPABASE_URL'),
+      key:
+        typeof secret === 'string' && secret
+          ? secret
+          : env.get('SUPABASE_SERVICE_ROLE_KEY'),
+    }),
   }
 }
 

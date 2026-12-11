@@ -666,5 +666,73 @@ select pg_temp.check_that(
   'rejected comment stays private'
 );
 
+set local role anon;
+select pg_temp.expect_error(
+  $$select public.ingest_public_proposal('topic_suggestion', 'Tema', 'Descrição')$$,
+  '42501', 'anonymous cannot call protected proposal ingress'
+);
+set local role service_role;
+select pg_temp.check_that(
+  public.ingest_public_proposal('topic_suggestion', 'Tema etapa 08', repeat('😀', 12000)) = 'accepted',
+  'proposal ingress accepts Unicode at the database limit without contacts'
+);
+select pg_temp.check_that(
+  public.ingest_public_proposal('project_service_request', 'Serviço etapa 08', 'Descrição fictícia', 'Contato de teste', 'stub@example.invalid') = 'accepted',
+  'proposal ingress accepts a service request with optional contacts'
+);
+reset role;
+select set_config('uce.test_stage8_theme', (select id::text from public.proposals where title = 'Tema etapa 08'), true);
+select set_config('uce.test_stage8_service', (select id::text from public.proposals where title = 'Serviço etapa 08'), true);
+select pg_temp.check_that(
+  (select moderation_status = 'pending' and development_stage = 'available' and char_length(description) = 12000
+   from public.proposals where id = pg_temp.fixture('stage8_theme'))
+  and not exists (select 1 from public.proposal_contacts where proposal_id = pg_temp.fixture('stage8_theme')),
+  'anonymous proposal without contact starts pending and creates no private record'
+);
+insert into uce_private.public_ingress_windows (scope, window_start, attempts)
+values ('proposal:global', 'infinity', 11)
+on conflict (scope) do update set attempts = excluded.attempts, window_start = excluded.window_start;
+set local role service_role;
+select pg_temp.check_that(
+  public.ingest_public_proposal('topic_suggestion', 'Último envio da cota', 'Descrição fictícia') = 'accepted',
+  'proposal ingress consumes the final slot of the persisted quota'
+);
+select pg_temp.check_that(
+  public.ingest_public_proposal('topic_suggestion', 'Envio sobre a cota', 'Descrição fictícia') = 'rate_limited',
+  'proposal quota refuses additional submissions'
+);
+set local role authenticated;
+select set_config('request.jwt.claim.sub', pg_temp.fixture('professor')::text, true);
+select pg_temp.check_that(
+  not exists (select 1 from public.proposal_contacts where proposal_id = pg_temp.fixture('stage8_service')),
+  'professor cannot read contacts sent through protected ingress'
+);
+select pg_temp.expect_error(
+  $$select public.moderate_proposal(pg_temp.fixture('stage8_service'), false)$$,
+  '42501', 'professor cannot reject a proposal'
+);
+select set_config('request.jwt.claim.sub', pg_temp.fixture('student')::text, true);
+select pg_temp.expect_error(
+  $$select public.ingest_public_proposal('topic_suggestion', 'Tema', 'Descrição')$$,
+  '42501', 'student cannot call protected proposal ingress'
+);
+select pg_temp.expect_error(
+  $$select public.moderate_proposal(pg_temp.fixture('stage8_theme'), true)$$,
+  '42501', 'student cannot approve a proposal'
+);
+select set_config('request.jwt.claim.sub', pg_temp.fixture('admin')::text, true);
+select pg_temp.check_that(
+  (select contact_name = 'Contato de teste' and contact_email = 'stub@example.invalid'
+   from public.proposal_contacts where proposal_id = pg_temp.fixture('stage8_service')),
+  'administrator reads submitted contact from the private table'
+);
+select public.moderate_proposal(pg_temp.fixture('stage8_service'), false);
+select public.moderate_proposal(pg_temp.fixture('stage8_theme'), true);
+set local role anon;
+select pg_temp.check_that(
+  exists (select 1 from public.approved_proposals where id = pg_temp.fixture('stage8_theme'))
+  and not exists (select 1 from public.approved_proposals where id = pg_temp.fixture('stage8_service')),
+  'public mural includes approved proposal and excludes rejected proposal'
+);
 reset role;
 rollback;

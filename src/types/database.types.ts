@@ -944,6 +944,16 @@ export type Database = {
         }
         Returns: string
       }
+      ingest_public_proposal: {
+        Args: {
+          proposal_description: string
+          proposal_title: string
+          proposal_type: Database['public']['Enums']['proposal_kind']
+          visitor_email?: string
+          visitor_name?: string
+        }
+        Returns: string
+      }
       moderate_comment: {
         Args: { approve: boolean; target_comment_id: string }
         Returns: undefined

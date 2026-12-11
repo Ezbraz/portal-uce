@@ -22,11 +22,12 @@ export const privateAreas = {
   },
   admin: {
     title: 'Administração',
-    sections: ['Moderação de propostas'],
+    sections: [],
     links: [
       { to: '/admin/projetos', label: 'Projetos' },
       { to: '/admin/periodos', label: 'Períodos letivos' },
       { to: '/admin/comentarios', label: 'Comentários' },
+      { to: '/admin/propostas', label: 'Moderação de propostas' },
     ],
   },
 } as const

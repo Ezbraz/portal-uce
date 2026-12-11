@@ -24,7 +24,8 @@ import {
   NewProposalPage,
   ProposalDetailsPage,
   ProposalsPage,
-} from '@/pages/catalog-pages'
+} from '@/pages/proposal-pages'
+import { ProposalsModerationPage } from '@/pages/proposals-moderation-page'
 import { HomePage } from '@/pages/home-page'
 import { NotFoundPage } from '@/pages/not-found-page'
 
@@ -179,6 +180,11 @@ export const router = createBrowserRouter([
       {
         element: <ProtectedArea role="admin" />,
         children: [
+          {
+            path: 'admin/propostas',
+            Component: ProposalsModerationPage,
+            handle: { title: 'Moderação de propostas' },
+          },
           {
             path: 'admin/comentarios',
             Component: CommentsModerationPage,

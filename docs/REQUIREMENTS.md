@@ -17,7 +17,11 @@ O ART_01 organiza os requisitos nos intervalos abaixo. A rastreabilidade usa a n
 | RF-025                          | Estado inicial do comentário     | O banco registra cada envio aceito como pendente.                                                                                                                                                        |
 | RF-026                          | Moderação de comentários         | Professor responsável e administrador aprovam ou rejeitam pela RPC autorizada.                                                                                                                           |
 | RF-027                          | Consulta de comentários          | Listagem pública paginada consulta somente a projeção de comentários aprovados.                                                                                                                          |
-| RF-028 a RF-032                 | Mural de propostas               | Dois tipos de proposta, moderação, projeção pública e contatos privados. O gateway antiabuso e o mural ainda precisam ser implementados.                                                                 |
+| RF-028                          | Envio de propostas               | Formulário público com dois fluxos por tipo e ingresso pela Edge Function.                                                                                                                               |
+| RF-029                          | Estado inicial                   | O banco registra cada proposta recebida como pendente.                                                                                                                                                   |
+| RF-030                          | Moderação                        | Administradores aprovados aprovam ou rejeitam propostas pendentes pela RPC autorizada.                                                                                                                   |
+| RF-031                          | Mural público                    | Propostas aprovadas com tipo, descrição e situação de desenvolvimento, busca, filtros e paginação.                                                                                                       |
+| RF-032                          | Detalhes públicos                | Consulta de propostas aprovadas pela view que exclui dados privados de contato.                                                                                                                          |
 | RF-033 a RF-039                 | Interesse e seleção de propostas | Registro de interesse sem duplicatas, consulta autorizada, seleção, vínculo com projeto e etapas de desenvolvimento. Os fluxos de interface ainda precisam ser implementados.                            |
 
 Consulte o [modelo de dados](./DATABASE.md) e a [matriz de permissões](./PERMISSIONS.md) para conhecer a cobertura técnica atual.
@@ -25,6 +29,8 @@ Consulte o [modelo de dados](./DATABASE.md) e a [matriz de permissões](./PERMIS
 O RF-020 permanece parcial quanto à criação de professores e administradores. A promoção usa a RPC autorizada depois do convite pelo Dashboard e da verificação da identidade. [Procedimento de autenticação e convite](./AUTHENTICATION.md)
 
 A homologação do RF-024 ao RF-027 na stack completa e as medidas complementares para abertura pública continuam pendentes. [Comentários e moderação](./COMMENTS.md)
+
+A homologação do RF-028 ao RF-032 na stack completa e a validação institucional dos dados de contato continuam pendentes. [Mural de propostas](./PROPOSALS.md)
 
 Consulte [CATALOG.md](./CATALOG.md) para as consultas e a homologação da etapa 05.
 

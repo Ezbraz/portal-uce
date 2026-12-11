@@ -1,4 +1,4 @@
-﻿# Permissões e segurança
+# Permissões e segurança
 
 O papel de negócio vem de `public.profiles`. As funções consultam a situação da conta no banco a cada operação. Um token emitido para alguém que foi desativado continua tendo acesso apenas às projeções públicas. O visitante usa a função PostgreSQL `anon` por meio da chave publicável.
 
@@ -6,23 +6,23 @@ O papel de negócio vem de `public.profiles`. As funções consultam a situaçã
 
 O acesso público é comum a todos os perfis. As demais células pressupõem conta aprovada, exceto o acesso do estudante pendente ao próprio perfil.
 
-| Recurso ou ação                                              | Visitante                           | Estudante                                    | Professor                                               | Administrador                                      |
-| ------------------------------------------------------------ | ----------------------------------- | -------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------- |
-| Catálogo, materiais e comentários publicados                 | Consultar                           | Consultar                                    | Consultar                                               | Consultar                                          |
-| Disciplinas e períodos cadastrados                           | Consultar                           | Consultar                                    | Consultar                                               | Consultar                                          |
-| Conta e dados acadêmicos privados                            | —                                   | Consultar e editar dados próprios permitidos | Consultar e editar dados próprios permitidos            | Consultar todos e editar dados próprios permitidos |
-| Aprovar conta, mudar papel ou desativar                      | —                                   | —                                            | —                                                       | Alterar outras contas via RPC                      |
-| Diretório interno para vinculação                            | —                                   | Consultar professores aprovados              | Consultar estudantes e professores aprovados            | Consultar estudantes e professores aprovados       |
-| Projeto e versões internas                                   | —                                   | Consultar projetos em que participa          | Consultar projetos sob sua responsabilidade             | Consultar todos                                    |
-| Criar projeto e editar versão em trabalho                    | —                                   | Criar e editar com permissão no projeto      | —                                                       | —                                                  |
-| Gerenciar equipe e professor responsável                     | —                                   | —                                            | Gerenciar a equipe de seus projetos                     | Gerenciar equipes e reatribuir professor           |
-| Enviar e revisar versão                                      | —                                   | Enviar versão de projeto que pode editar     | Revisar e publicar os projetos sob sua responsabilidade | Revisar e publicar qualquer projeto                |
-| Enviar comentário ou proposta                                | Fluxo mediado por servidor previsto | Fluxo mediado por servidor previsto          | Fluxo mediado por servidor previsto                     | Fluxo mediado por servidor previsto                |
-| Consultar e moderar comentários pendentes                    | —                                   | —                                            | Nos projetos sob sua responsabilidade                   | Em todos os projetos                               |
-| Consultar propostas aprovadas                                | Consultar                           | Consultar                                    | Consultar                                               | Consultar                                          |
-| Consultar e moderar propostas pendentes e consultar contatos | —                                   | —                                            | —                                                       | Consultar e moderar                                |
-| Manifestar e consultar interesse                             | —                                   | Inserir e consultar os próprios              | Inserir e consultar os próprios                         | Consultar todos                                    |
-| Selecionar proposta e avançar desenvolvimento                | —                                   | —                                            | Para os projetos sob sua responsabilidade               | Para qualquer projeto                              |
+| Recurso ou ação                                              | Visitante             | Estudante                                    | Professor                                               | Administrador                                      |
+| ------------------------------------------------------------ | --------------------- | -------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------- |
+| Catálogo, materiais e comentários publicados                 | Consultar             | Consultar                                    | Consultar                                               | Consultar                                          |
+| Disciplinas e períodos cadastrados                           | Consultar             | Consultar                                    | Consultar                                               | Consultar                                          |
+| Conta e dados acadêmicos privados                            | —                     | Consultar e editar dados próprios permitidos | Consultar e editar dados próprios permitidos            | Consultar todos e editar dados próprios permitidos |
+| Aprovar conta, mudar papel ou desativar                      | —                     | —                                            | —                                                       | Alterar outras contas via RPC                      |
+| Diretório interno para vinculação                            | —                     | Consultar professores aprovados              | Consultar estudantes e professores aprovados            | Consultar estudantes e professores aprovados       |
+| Projeto e versões internas                                   | —                     | Consultar projetos em que participa          | Consultar projetos sob sua responsabilidade             | Consultar todos                                    |
+| Criar projeto e editar versão em trabalho                    | —                     | Criar e editar com permissão no projeto      | —                                                       | —                                                  |
+| Gerenciar equipe e professor responsável                     | —                     | —                                            | Gerenciar a equipe de seus projetos                     | Gerenciar equipes e reatribuir professor           |
+| Enviar e revisar versão                                      | —                     | Enviar versão de projeto que pode editar     | Revisar e publicar os projetos sob sua responsabilidade | Revisar e publicar qualquer projeto                |
+| Enviar comentário ou proposta                                | Edge Function pública | Edge Function pública                        | Edge Function pública                                   | Edge Function pública                              |
+| Consultar e moderar comentários pendentes                    | —                     | —                                            | Nos projetos sob sua responsabilidade                   | Em todos os projetos                               |
+| Consultar propostas aprovadas                                | Consultar             | Consultar                                    | Consultar                                               | Consultar                                          |
+| Consultar e moderar propostas pendentes e consultar contatos | —                     | —                                            | —                                                       | Consultar e moderar                                |
+| Manifestar e consultar interesse                             | —                     | Inserir e consultar os próprios              | Inserir e consultar os próprios                         | Consultar todos                                    |
+| Selecionar proposta e avançar desenvolvimento                | —                     | —                                            | Para os projetos sob sua responsabilidade               | Para qualquer projeto                              |
 
 ## RLS e grants
 
@@ -63,6 +63,6 @@ A etapa 06 acrescenta três RPCs. `read_project_team` consulta a equipe do proje
 
 ## Ingresso de visitantes
 
-O envio de comentários passa pela Edge Function pública `receive-comment`. As RPCs `ingest_public_comment` e `receive_comment` exigem credencial de servidor. A primeira valida o destino e aplica os limites persistentes antes da gravação pendente. O mural de propostas poderá reutilizar os utilitários de ingresso. [Comentários e moderação](./COMMENTS.md)
+Os envios passam pelas Edge Functions `receive-comment` e `receive-proposal`. As RPCs `ingest_public_comment` e `ingest_public_proposal` exigem credencial de servidor, aplicam cotas persistentes independentes e chamam as RPCs de recebimento para gravar o conteúdo como pendente. [Comentários e moderação](./COMMENTS.md) · [Mural de propostas](./PROPOSALS.md)
 
 A etapa 07 revoga a execução direta de `save_project_version`, `save_project_details` e `submit_project_version` pelos papéis da API. `save_project_work` continua a usá-las internamente após verificar a versão esperada.

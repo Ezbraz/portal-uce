@@ -36,3 +36,7 @@ content_path = "./supabase/templates/invite.html"
 [functions.receive-comment]
 verify_jwt = false
 entrypoint = "./functions/receive-comment/index.mjs"
+
+[functions.receive-proposal]
+verify_jwt = false
+entrypoint = "./functions/receive-proposal/index.mjs"

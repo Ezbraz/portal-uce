@@ -26,7 +26,7 @@ const profiles = Object.fromEntries(
 )
 
 test(
-  'fluxo de projetos no Chromium com API simulada em loopback',
+  'projetos, comentários e propostas no Chromium com API simulada em loopback',
   {
     skip: !process.env.UCE_TEST_CHROME_PATH && 'Informe UCE_TEST_CHROME_PATH.',
     timeout: 90_000,
@@ -42,6 +42,8 @@ test(
     const assets = []
     const comments = []
     let failCommentRequest = false
+    const proposals = []
+    let failProposalRequest = false
     const requests = []
     const api = createServer(async (request, response) => {
       const { pathname, searchParams } = new URL(
@@ -100,6 +102,28 @@ test(
       const denied = () =>
         send({ code: '42501', message: 'Denied by fixture' }, 403)
       const resource = pathname.split('/').at(-1)
+      if (pathname === '/functions/v1/receive-proposal') {
+        if (failProposalRequest)
+          return send({ code: 'temporarily_unavailable' }, 503)
+        const { kind, title, description, contactName, contactEmail } = body
+        proposals.push({
+          id: id(300 + proposals.length),
+          kind,
+          title,
+          description,
+          development_stage: 'available',
+          moderation_status: 'pending',
+          created_at: '2026-12-11T12:00:00Z',
+          proposal_contacts:
+            contactName || contactEmail
+              ? {
+                  contact_name: contactName || null,
+                  contact_email: contactEmail || null,
+                }
+              : null,
+        })
+        return send({ code: 'accepted' }, 202)
+      }
       const sendComments = (items) => {
         response.setHeader('Access-Control-Expose-Headers', 'Content-Range')
         response.setHeader(
@@ -124,6 +148,15 @@ test(
       }
       if (pathname.includes('/rpc/')) {
         requests.push([resource, body])
+        if (resource === 'moderate_proposal') {
+          const proposal = proposals.find(
+            ({ id }) => id === body.target_proposal_id,
+          )
+          if (actor !== 'admin' || proposal?.moderation_status !== 'pending')
+            return denied()
+          proposal.moderation_status = body.approve ? 'approved' : 'rejected'
+          return send(null)
+        }
         if (resource === 'moderate_comment') {
           const comment = comments.find(
             ({ id }) => id === body.target_comment_id,
@@ -274,6 +307,84 @@ test(
         return denied()
       }
       switch (resource) {
+        case 'approved_proposals':
+        case 'proposals': {
+          const isPublic = resource === 'approved_proposals'
+          const matches = (field, value) =>
+            !searchParams.has(field) ||
+            searchParams.get(field) === `eq.${value}`
+          const words = searchParams.getAll('or').map((filter) => {
+            const match =
+              /^\(title\.ilike\.%([\p{L}\p{N}]+)%,description\.ilike\.%\1%\)$/u.exec(
+                filter,
+              )
+            assert.ok(match, filter)
+            return match[1].toLowerCase()
+          })
+          const rows = proposals.filter(
+            (row) =>
+              (isPublic
+                ? row.moderation_status === 'approved'
+                : actor === 'admin') &&
+              ['id', 'kind', 'development_stage', 'moderation_status'].every(
+                (field) => matches(field, row[field]),
+              ) &&
+              words.every((word) =>
+                [row.title, row.description].some((value) =>
+                  value.toLowerCase().includes(word),
+                ),
+              ) &&
+              (!searchParams.has('created_at') ||
+                searchParams
+                  .getAll('created_at')
+                  .every((value) =>
+                    value.startsWith('gte.')
+                      ? row.created_at >= value.slice(4)
+                      : row.created_at < value.slice(3),
+                  )),
+          )
+          const direction = searchParams
+            .get('order')
+            ?.startsWith('created_at.desc')
+            ? -1
+            : 1
+          rows.sort(
+            (a, b) =>
+              direction * a.created_at.localeCompare(b.created_at) ||
+              a.id.localeCompare(b.id),
+          )
+          const offset = Number(searchParams.get('offset') ?? 0)
+          const limit = Number(searchParams.get('limit') ?? rows.length)
+          const items = rows.slice(offset, offset + limit)
+          response.setHeader('Access-Control-Expose-Headers', 'Content-Range')
+          response.setHeader(
+            'Content-Range',
+            items.length
+              ? `${offset}-${offset + items.length - 1}/${rows.length}`
+              : '*/0',
+          )
+          return send(
+            isPublic
+              ? items.map(
+                  ({
+                    id,
+                    kind,
+                    title,
+                    description,
+                    development_stage,
+                    created_at,
+                  }) => ({
+                    id,
+                    kind,
+                    title,
+                    description,
+                    development_stage,
+                    created_at,
+                  }),
+                )
+              : items,
+          )
+        }
         case 'profiles':
           return send(profile ? [profile] : [])
         case 'disciplines':
@@ -554,5 +665,100 @@ test(
     failed = false
     await student.getByRole('button', { name: 'Tentar novamente' }).click()
     await student.getByText('Publicação atualizada').waitFor()
+
+    await visitor.goto(`${origin}/propostas`)
+    await visitor.getByText('Nenhuma proposta encontrada').waitFor()
+    await visitor.getByRole('link', { name: 'Nova proposta' }).click()
+    const submitProposal = visitor.getByRole('button', {
+      name: 'Enviar proposta',
+    })
+    await submitProposal.click()
+    await visitor.getByText('Informe o título.').waitFor()
+    const title = visitor.getByLabel('Título', { exact: true })
+    const description = visitor.getByLabel('Descrição', { exact: true })
+    await title.fill('Tema teste')
+    await description.fill('Oficina <img src=x onerror=alert(1)>')
+    failProposalRequest = true
+    await submitProposal.click()
+    await visitor
+      .getByRole('alert')
+      .filter({ hasText: /confirmar o envio/i })
+      .waitFor()
+    assert.equal(await title.inputValue(), 'Tema teste')
+    failProposalRequest = false
+    await submitProposal.click()
+    await visitor
+      .getByText('Proposta recebida. Ela será analisada antes da publicação.')
+      .waitFor()
+    assert.equal(await title.inputValue(), '')
+    await visitor
+      .getByRole('radio', { name: 'Solicitação de projeto ou serviço' })
+      .check()
+    await title.fill('Solicitação teste')
+    await description.fill('Apoio à comunidade')
+    await visitor.getByLabel('Nome de contato').fill('Contato privado de teste')
+    await visitor
+      .getByLabel('E-mail de contato')
+      .fill('privado@example.invalid')
+    await submitProposal.click()
+    await visitor
+      .getByText('Proposta recebida. Ela será analisada antes da publicação.')
+      .waitFor()
+
+    await visitor.goto(`${origin}/propostas/${proposals[0].id}`)
+    await visitor.getByText('Proposta indisponível').waitFor()
+    await teacher.goto(`${origin}/admin/propostas`)
+    await teacher.waitForURL('**/professor')
+    await admin.goto(`${origin}/admin/propostas`)
+    await admin.getByLabel('Data de envio').fill('2026-12-11')
+    await admin
+      .getByLabel('Tipo', { exact: true })
+      .selectOption('project_service_request')
+    await admin.getByText('privado@example.invalid').waitFor()
+    await admin.getByRole('button', { name: 'Rejeitar', exact: true }).click()
+    await admin.getByText('Proposta rejeitada.').waitFor()
+    await admin
+      .getByLabel('Tipo', { exact: true })
+      .selectOption('topic_suggestion')
+    await admin.getByRole('button', { name: 'Aprovar', exact: true }).click()
+    await admin.getByText('Proposta aprovada e publicada.').waitFor()
+
+    await visitor.goto(`${origin}/propostas/${proposals[1].id}`)
+    await visitor.getByText('Proposta indisponível').waitFor()
+    await visitor.goto(
+      `${origin}/propostas?tipo=topic_suggestion&situacao=available`,
+    )
+    await visitor.getByRole('link', { name: 'Tema teste' }).waitFor()
+    await visitor.getByLabel('Buscar propostas').fill('Tema, Oficina %')
+    await visitor.getByRole('button', { name: 'Buscar', exact: true }).click()
+    await visitor.getByRole('link', { name: 'Tema teste' }).click()
+    await visitor
+      .getByText('Oficina <img src=x onerror=alert(1)>', { exact: true })
+      .waitFor()
+    assert.equal(await visitor.locator('img[src="x"]').count(), 0)
+    assert.equal(await visitor.getByText('privado@example.invalid').count(), 0)
+
+    for (let number = 1; number <= 13; number++)
+      proposals.push({
+        ...proposals[0],
+        id: id(400 + number),
+        title: `Mural paginado ${number}`,
+        created_at: '2026-12-10T12:00:00Z',
+      })
+    await visitor.goto(`${origin}/propostas`)
+    await visitor.getByText('Página 1 de 2').waitFor()
+    await visitor.getByRole('link', { name: 'Tema teste' }).waitFor()
+    await visitor.getByLabel('Ordenar por data').selectOption('antigas')
+    await visitor
+      .getByRole('link', { name: 'Mural paginado 1', exact: true })
+      .waitFor()
+    assert.equal(
+      await visitor.getByRole('link', { name: 'Tema teste' }).count(),
+      0,
+    )
+    await visitor.getByRole('button', { name: 'Próxima', exact: true }).click()
+    await visitor.getByText('Página 2 de 2').waitFor()
+    await visitor.getByRole('link', { name: 'Tema teste' }).waitFor()
+    assert.equal(new URL(visitor.url()).searchParams.get('pagina'), '2')
   },
 )
