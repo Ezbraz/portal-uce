@@ -1,26 +1,23 @@
-# Progresso do Portal UCE
+﻿# Progresso do Portal UCE
 
-As etapas 01 e 02 correspondem às solicitações registradas. Os títulos das etapas 03 a 13 são uma proposta de acompanhamento até que o cronograma oficial seja fornecido.
+| Etapa | Cronograma oficial                | Situação                                                                                                          |
+| ----- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| 01    | Inicialização do projeto          | Concluída. Scaffold, ferramentas e página inicial.                                                                |
+| 02    | Banco de dados e migrations       | Infraestrutura entregue com correções da auditoria 02.1. A validação na stack completa do Supabase está pendente. |
+| 03    | Identidade visual e layout        | Pendente.                                                                                                         |
+| 04    | Autenticação e usuários           | Pendente.                                                                                                         |
+| 05    | Catálogo público                  | Pendente.                                                                                                         |
+| 06    | Cadastro e publicação de projetos | Pendente.                                                                                                         |
+| 07    | Comentários                       | Pendente.                                                                                                         |
+| 08    | Mural de propostas                | Pendente.                                                                                                         |
+| 09    | Interesse e seleção               | Pendente.                                                                                                         |
+| 10    | Imagens e documentos              | Pendente.                                                                                                         |
+| 11    | Refinamento visual                | Pendente.                                                                                                         |
+| 12    | Testes e auditoria                | Pendente.                                                                                                         |
+| 13    | Deploy e documentação             | Pendente.                                                                                                         |
 
-| Etapa | Escopo                                  | Situação                                                                                    |
-| ----- | --------------------------------------- | ------------------------------------------------------------------------------------------- |
-| 01    | Inicialização e configuração estrutural | Concluída. Scaffold, ferramentas e página inicial.                                          |
-| 02    | Banco de dados e segurança              | Infraestrutura implementada em `develop`. Validação da stack completa do Supabase pendente. |
-| 03    | Autenticação e perfil                   | Pendente. Cadastro, sessão, recuperação e dados próprios.                                   |
-| 04    | Catálogo público                        | Pendente. Listagem, busca, filtros e detalhamento.                                          |
-| 05    | Cadastro de projetos                    | Pendente. Fluxo do estudante, membros e materiais.                                          |
-| 06    | Revisão e publicação                    | Pendente. Fila de avaliação, ajustes e publicação.                                          |
-| 07    | Gerenciamento de usuários e permissões  | Pendente. Fluxo administrativo, convites e aprovação.                                       |
-| 08    | Comentários moderados                   | Pendente. Formulário protegido, fila e apresentação.                                        |
-| 09    | Mural e moderação de propostas          | Pendente. Formulários protegidos, fila e mural público.                                     |
-| 10    | Manifestações de interesse              | Pendente. Registro, consulta própria e tela administrativa.                                 |
-| 11    | Seleção e acompanhamento de propostas   | Pendente. Associação, acompanhamento e conclusão.                                           |
-| 12    | Integração e homologação                | Pendente. Testes de ponta a ponta, acessibilidade e revisão de privacidade.                 |
-| 13    | Publicação e operação                   | Pendente. Supabase, Vercel e procedimentos operacionais mediante autorização.               |
+## Validação do banco
 
-## Validação da etapa 02
-
-- As cinco migrations foram executadas em PostgreSQL 17.5 embarcado via PGlite. Os schemas gerenciados de Auth e Storage foram representados por fixtures locais. As 48 verificações SQL passaram, com rollback. O seed demonstrativo foi aplicado duas vezes na base isolada.
-- Lint, checagem de tipos, formatação e build passaram. O teste do cliente confirmou o erro sob demanda quando faltam variáveis e a rejeição de uma chave inválida antes de empacotar o código.
-- O daemon Docker estava indisponível. Permanecem pendentes a aplicação pela CLI na stack local completa, a verificação dos serviços Auth, PostgREST e Storage via HTTP e os testes de concorrência em sessões reais simultâneas.
-- Nenhuma migration foi aplicada em ambiente remoto. A aplicação em homologação depende do procedimento de [DATABASE.md](./DATABASE.md).
+- Na etapa 02, as cinco migrations iniciais e 48 verificações SQL passaram em PostgreSQL 17.5 embarcado via PGlite.
+- Na etapa 02.1, as seis migrations e 59 verificações SQL passaram no mesmo ambiente. Os schemas gerenciados de Auth e Storage foram simulados. As fixtures de teste foram revertidas e o seed demonstrativo foi aplicado duas vezes na base isolada.
+- O daemon Docker estava indisponível. Permanecem pendentes a validação pela CLI na stack local completa, os testes HTTP de Auth, PostgREST e Storage e os testes de concorrência em sessões simultâneas. A checagem da função do Storage no ambiente remoto está descrita em [DATABASE.md](./DATABASE.md).

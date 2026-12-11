@@ -120,6 +120,20 @@ select public.save_project_version(pg_temp.fixture('project'), pg_temp.fixture('
                                    'Primeira versão', 'Descrição fictícia', 'Objetivos fictícios');
 select public.add_project_asset(pg_temp.fixture('project'), pg_temp.fixture('version'), 'link',
                                 'Material inicial', 'https://example.invalid/publicacao');
+select public.save_project_details(pg_temp.fixture('project'), pg_temp.fixture('version'),
+  'Comunidade fictícia', 'Oficinas', 'Parceiro fictício', 'Em andamento', '2026-08-10', '2026-12-18');
+select pg_temp.expect_error(
+  $$select public.save_project_details(pg_temp.fixture('project'), pg_temp.fixture('version'),
+      new_starts_on => '2026-12-18', new_ends_on => '2026-08-10')$$,
+  '23514', 'project completion cannot precede the start date'
+);
+select set_config('uce.test_original_object', pg_temp.fixture('version')::text || '/' || gen_random_uuid()::text, true);
+reset role;
+insert into storage.objects (bucket_id, name, metadata)
+values ('uce-project-materials', current_setting('uce.test_original_object'), '{"mimetype":"application/pdf"}');
+set local role authenticated;
+select public.add_project_asset(pg_temp.fixture('project'), pg_temp.fixture('version'),
+  'document', 'Documento inicial', null, current_setting('uce.test_original_object'));
 
 select set_config('request.jwt.claim.sub', pg_temp.fixture('other')::text, true);
 select pg_temp.check_that(
@@ -217,8 +231,38 @@ select pg_temp.expect_error(
 select public.review_project_version(pg_temp.fixture('project'), pg_temp.fixture('version'),
                                      pg_temp.fixture('new_token'), true);
 
+set local role anon;
+select set_config('request.jwt.claim.sub', '', true);
+select set_config('uce.test_catalog_professor', professor_catalog_id::text, true)
+from public.published_projects where id = pg_temp.fixture('project');
+select pg_temp.check_that(
+  (select professor_name = 'Conta fictícia professor'
+    and student_names = array['Conta fictícia other', 'Conta fictícia student']
+    and professor_catalog_id <> pg_temp.fixture('professor')
+    and target_audience = 'Comunidade fictícia' and activities = 'Oficinas'
+    and partners = 'Parceiro fictício' and project_stage = 'Em andamento'
+    and starts_on = '2026-08-10' and ends_on = '2026-12-18'
+   from public.published_projects
+   where id = pg_temp.fixture('project') and professor_catalog_id = pg_temp.fixture('catalog_professor')),
+  'public catalog filters by an opaque professor identifier and exposes approved names and optional fields'
+);
+select pg_temp.expect_error(
+  $$select enrollment_number from public.profile_academic_data$$, '42501', 'anonymous cannot read academic records'
+);
+select pg_temp.expect_error(
+  $$select enrollment_number from public.published_projects$$, '42703', 'catalog has no enrollment column'
+);
+
+set local role authenticated;
 select set_config('request.jwt.claim.sub', pg_temp.fixture('student')::text, true);
 select set_config('uce.test_revision', public.open_project_revision(pg_temp.fixture('project'))::text, true);
+select pg_temp.check_that(
+  (select count(*) = 2 and bool_or(storage_path = current_setting('uce.test_original_object'))
+    and bool_or(external_url = 'https://example.invalid/publicacao')
+   from public.project_assets where version_id = pg_temp.fixture('revision'))
+  and (select target_audience = 'Comunidade fictícia' from public.project_versions where id = pg_temp.fixture('revision')),
+  'opening a revision copies optional content, file references, and links'
+);
 select public.save_project_version(pg_temp.fixture('project'), pg_temp.fixture('revision'),
                                    'Segunda versão', 'Descrição ainda privada', 'Objetivos fictícios');
 select set_config('uce.test_object', pg_temp.fixture('revision')::text || '/' || gen_random_uuid()::text, true);
@@ -227,8 +271,18 @@ reset role;
 insert into storage.objects (bucket_id, name, metadata)
 values ('uce-project-materials', current_setting('uce.test_object'), '{"mimetype":"application/pdf"}');
 set local role authenticated;
+select pg_temp.expect_error(
+  $$select public.add_project_asset(pg_temp.fixture('project'), pg_temp.fixture('revision'),
+      'document', 'Caminho antigo', null, current_setting('uce.test_original_object'))$$,
+  '23514', 'asset registration cannot reuse another version path'
+);
 select public.add_project_asset(pg_temp.fixture('project'), pg_temp.fixture('revision'),
                                 'document', 'Documento em revisão', null, current_setting('uce.test_object'));
+select set_config('request.jwt.claim.sub', pg_temp.fixture('admin')::text, true);
+select public.set_project_member(pg_temp.fixture('project'), pg_temp.fixture('other'), remove_member => true);
+select public.assign_responsible_professor(pg_temp.fixture('project'), pg_temp.fixture('unassigned'));
+select set_config('request.jwt.claim.sub', pg_temp.fixture('student')::text, true);
+update public.profiles set display_name = 'Nome fictício atualizado' where id = auth.uid();
 select set_config('uce.test_revision_token', public.submit_project_version(
   pg_temp.fixture('project'), pg_temp.fixture('revision')
 )::text, true);
@@ -241,6 +295,13 @@ select set_config('storage.operation', 'storage.object.sign', true);
 select pg_temp.check_that(
   not exists (select 1 from storage.objects where bucket_id = 'uce-project-materials' and name = current_setting('uce.test_object')),
   'editor cannot create a shareable signed URL'
+);
+select set_config('request.jwt.claim.sub', pg_temp.fixture('other')::text, true);
+select set_config('storage.operation', 'storage.object.get_authenticated', true);
+select pg_temp.check_that(
+  not exists (select 1 from storage.objects where bucket_id = 'uce-project-materials' and name = current_setting('uce.test_object'))
+  and not exists (select 1 from public.project_assets where version_id = pg_temp.fixture('revision')),
+  'removed participant cannot access pending assets'
 );
 
 set local role service_role;
@@ -262,9 +323,15 @@ select set_config('storage.operation', 'storage.object.get_authenticated', true)
 select pg_temp.check_that(
   (select title = 'Primeira versão' and version_id = pg_temp.fixture('version')
    from public.published_projects where id = pg_temp.fixture('project'))
-  and (select count(*) = 1 and bool_and(version_id = pg_temp.fixture('version'))
+  and (select count(*) = 2 and bool_and(version_id = pg_temp.fixture('version'))
        from public.published_project_assets where project_id = pg_temp.fixture('project')),
   'published content and assets remain unchanged during revision'
+);
+select pg_temp.check_that(
+  (select professor_catalog_id = pg_temp.fixture('catalog_professor') and professor_name = 'Conta fictícia professor'
+    and student_names = array['Conta fictícia other', 'Conta fictícia student']
+   from public.published_projects where id = pg_temp.fixture('project')),
+  'published professor, roster, and names remain frozen during review'
 );
 select pg_temp.check_that(
   not exists (select 1 from storage.objects where bucket_id = 'uce-project-materials' and name = current_setting('uce.test_object')),
@@ -278,14 +345,14 @@ select pg_temp.check_that(
 select pg_temp.expect_error($$select * from public.proposal_contacts$$, '42501', 'anonymous cannot read private contacts');
 
 set local role authenticated;
-select set_config('request.jwt.claim.sub', pg_temp.fixture('unassigned')::text, true);
+select set_config('request.jwt.claim.sub', pg_temp.fixture('professor')::text, true);
 select pg_temp.expect_error(
   $$select public.moderate_comment(pg_temp.fixture('comment'), true)$$, '42501', 'unassigned professor cannot moderate comment'
 );
 select pg_temp.expect_error(
   $$select public.moderate_proposal(pg_temp.fixture('proposal'), true)$$, '42501', 'professor cannot moderate proposal'
 );
-select set_config('request.jwt.claim.sub', pg_temp.fixture('professor')::text, true);
+select set_config('request.jwt.claim.sub', pg_temp.fixture('unassigned')::text, true);
 select public.moderate_comment(pg_temp.fixture('comment'), true);
 select public.review_project_version(pg_temp.fixture('project'), pg_temp.fixture('revision'),
                                      pg_temp.fixture('revision_token'), true);
@@ -308,6 +375,16 @@ select pg_temp.check_that(
 select pg_temp.check_that(
   exists (select 1 from storage.objects where bucket_id = 'uce-project-materials' and name = current_setting('uce.test_object')),
   'published material can be downloaded with the visitor role'
+);
+select pg_temp.check_that(
+  (select professor_catalog_id <> pg_temp.fixture('catalog_professor') and professor_name = 'Conta fictícia unassigned'
+    and student_names = array['Nome fictício atualizado']
+   from public.published_projects where id = pg_temp.fixture('project'))
+  and (select count(*) = 3 and bool_or(external_url = 'https://example.invalid/publicacao')
+       and bool_or(storage_path = current_setting('uce.test_original_object'))
+   from public.published_project_assets where project_id = pg_temp.fixture('project'))
+  and exists (select 1 from storage.objects where bucket_id = 'uce-project-materials' and name = current_setting('uce.test_original_object')),
+  'approval updates the team and preserves the inherited link and downloadable file'
 );
 select pg_temp.expect_error(
   $$select contact_email from public.approved_proposals$$, '42703', 'public projection has no contact column'
@@ -337,7 +414,7 @@ select pg_temp.expect_error(
   $$insert into public.interests (proposal_id) values (pg_temp.fixture('proposal'))$$,
   '42501', 'disabled student cannot express interest'
 );
-select set_config('request.jwt.claim.sub', pg_temp.fixture('unassigned')::text, true);
+select set_config('request.jwt.claim.sub', pg_temp.fixture('professor')::text, true);
 select pg_temp.check_that(
   not exists (select 1 from public.interests where proposal_id = pg_temp.fixture('proposal')),
   'professor cannot inspect another user’s interest'
@@ -346,7 +423,7 @@ select pg_temp.expect_error(
   $$select public.select_proposal(pg_temp.fixture('proposal'), pg_temp.fixture('project'))$$,
   '42501', 'unassigned professor cannot select a proposal for the project'
 );
-select set_config('request.jwt.claim.sub', pg_temp.fixture('professor')::text, true);
+select set_config('request.jwt.claim.sub', pg_temp.fixture('unassigned')::text, true);
 insert into public.interests (proposal_id) values (pg_temp.fixture('proposal'));
 select public.select_proposal(pg_temp.fixture('proposal'), pg_temp.fixture('project'));
 select pg_temp.expect_error(
@@ -361,6 +438,7 @@ select pg_temp.check_that(
   and (select development_stage = 'completed' from public.approved_proposals where id = pg_temp.fixture('proposal')),
   'admin sees all interests and proposal has completed its workflow'
 );
+select public.set_project_member(pg_temp.fixture('project'), pg_temp.fixture('other'), true);
 select public.set_account_access(pg_temp.fixture('other'), 'student', 'disabled');
 select set_config('request.jwt.claim.sub', pg_temp.fixture('other')::text, true);
 select pg_temp.check_that(
@@ -370,6 +448,40 @@ select pg_temp.check_that(
 select pg_temp.expect_error(
   $$select public.open_project_revision(pg_temp.fixture('project'))$$,
   '42501', 'disabled editor cannot open a new version'
+);
+
+select set_config('request.jwt.claim.sub', pg_temp.fixture('student')::text, true);
+select set_config('uce.test_text_revision', public.open_project_revision(pg_temp.fixture('project'))::text, true);
+select public.save_project_version(pg_temp.fixture('project'), pg_temp.fixture('text_revision'),
+  'Revisão apenas textual', 'Descrição atualizada', 'Objetivos fictícios');
+select set_config('uce.test_text_token', public.submit_project_version(
+  pg_temp.fixture('project'), pg_temp.fixture('text_revision')
+)::text, true);
+select set_config('request.jwt.claim.sub', pg_temp.fixture('unassigned')::text, true);
+select public.review_project_version(pg_temp.fixture('project'), pg_temp.fixture('text_revision'),
+  pg_temp.fixture('text_token'), true);
+set local role anon;
+select set_config('request.jwt.claim.sub', '', true);
+select pg_temp.check_that(
+  (select count(*) = 3 and bool_and(version_id = pg_temp.fixture('text_revision'))
+    and bool_or(storage_path = current_setting('uce.test_original_object'))
+    and bool_or(storage_path = current_setting('uce.test_object'))
+    and bool_or(external_url = 'https://example.invalid/publicacao')
+   from public.published_project_assets where project_id = pg_temp.fixture('project')),
+  'a text-only publication keeps both files and the link across successive revisions'
+);
+set local role authenticated;
+select set_config('request.jwt.claim.sub', pg_temp.fixture('student')::text, true);
+select set_config('uce.test_later_revision', public.open_project_revision(pg_temp.fixture('project'))::text, true);
+select public.remove_project_asset(pg_temp.fixture('project'), pg_temp.fixture('later_revision'), id)
+from public.project_assets
+where version_id = pg_temp.fixture('later_revision') and storage_path = current_setting('uce.test_original_object');
+select pg_temp.check_that(
+  not exists (select 1 from public.project_assets
+    where version_id = pg_temp.fixture('later_revision') and storage_path = current_setting('uce.test_original_object'))
+  and exists (select 1 from public.published_project_assets
+    where project_id = pg_temp.fixture('project') and storage_path = current_setting('uce.test_original_object')),
+  'removing the inherited asset from a later draft leaves the published association untouched'
 );
 
 reset role;

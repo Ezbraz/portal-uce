@@ -219,6 +219,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          catalog_id: string
           created_at: string
           display_name: string
           id: string
@@ -228,6 +229,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          catalog_id?: string
           created_at?: string
           display_name: string
           id: string
@@ -236,6 +238,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          catalog_id?: string
           created_at?: string
           display_name?: string
           id?: string
@@ -252,6 +255,7 @@ export type Database = {
           id: string
           kind: Database['public']['Enums']['asset_kind']
           label: string
+          storage_origin_version_id: string | null
           storage_path: string | null
           version_id: string
         }
@@ -262,6 +266,7 @@ export type Database = {
           id?: string
           kind: Database['public']['Enums']['asset_kind']
           label: string
+          storage_origin_version_id?: string | null
           storage_path?: string | null
           version_id: string
         }
@@ -271,10 +276,25 @@ export type Database = {
           id?: string
           kind?: Database['public']['Enums']['asset_kind']
           label?: string
+          storage_origin_version_id?: string | null
           storage_path?: string | null
           version_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: 'project_assets_storage_origin_version_id_fkey'
+            columns: ['storage_origin_version_id']
+            isOneToOne: false
+            referencedRelation: 'project_versions'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'project_assets_storage_origin_version_id_fkey'
+            columns: ['storage_origin_version_id']
+            isOneToOne: false
+            referencedRelation: 'published_projects'
+            referencedColumns: ['version_id']
+          },
           {
             foreignKeyName: 'project_assets_version_id_fkey'
             columns: ['version_id']
@@ -351,56 +371,74 @@ export type Database = {
       }
       project_versions: {
         Row: {
+          activities: string | null
           created_at: string
           description: string | null
+          ends_on: string | null
           id: string
           methodology: string | null
           objectives: string | null
+          partners: string | null
           project_id: string
+          project_stage: string | null
           results: string | null
           review_notes: string | null
           review_token: string | null
           reviewed_at: string | null
           reviewed_by: string | null
+          starts_on: string | null
           status: Database['public']['Enums']['version_status']
           submitted_at: string | null
+          target_audience: string | null
           title: string | null
           updated_at: string
           version_number: number
         }
         ComputedFields: never
         Insert: {
+          activities?: string | null
           created_at?: string
           description?: string | null
+          ends_on?: string | null
           id?: string
           methodology?: string | null
           objectives?: string | null
+          partners?: string | null
           project_id: string
+          project_stage?: string | null
           results?: string | null
           review_notes?: string | null
           review_token?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
+          starts_on?: string | null
           status?: Database['public']['Enums']['version_status']
           submitted_at?: string | null
+          target_audience?: string | null
           title?: string | null
           updated_at?: string
           version_number: number
         }
         Update: {
+          activities?: string | null
           created_at?: string
           description?: string | null
+          ends_on?: string | null
           id?: string
           methodology?: string | null
           objectives?: string | null
+          partners?: string | null
           project_id?: string
+          project_stage?: string | null
           results?: string | null
           review_notes?: string | null
           review_token?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
+          starts_on?: string | null
           status?: Database['public']['Enums']['version_status']
           submitted_at?: string | null
+          target_audience?: string | null
           title?: string | null
           updated_at?: string
           version_number?: number
@@ -818,13 +856,22 @@ export type Database = {
       published_projects: {
         Row: {
           academic_term_id: string | null
+          activities: string | null
           description: string | null
           discipline_id: string | null
+          ends_on: string | null
           id: string | null
           methodology: string | null
           objectives: string | null
+          partners: string | null
+          professor_catalog_id: string | null
+          professor_name: string | null
+          project_stage: string | null
           published_at: string | null
           results: string | null
+          starts_on: string | null
+          student_names: string[] | null
+          target_audience: string | null
           title: string | null
           version_id: string | null
           version_number: number | null
@@ -922,6 +969,19 @@ export type Database = {
           approve: boolean
           notes?: string
           submission_token: string
+          target_project_id: string
+          target_version_id: string
+        }
+        Returns: undefined
+      }
+      save_project_details: {
+        Args: {
+          new_activities?: string
+          new_ends_on?: string
+          new_partners?: string
+          new_project_stage?: string
+          new_starts_on?: string
+          new_target_audience?: string
           target_project_id: string
           target_version_id: string
         }
