@@ -6,7 +6,7 @@ export class IngressError extends Error {
   }
 }
 
-async function readJson(request, maxBytes) {
+async function readJson(request, maxBytes, bodyTimeoutMs) {
   if (
     request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !==
     'application/json'
@@ -22,9 +22,15 @@ async function readJson(request, maxBytes) {
   const decoder = new TextDecoder('utf-8', { fatal: true })
   let size = 0
   let raw = ''
+  let timedOut = false
+  const timeout = setTimeout(() => {
+    timedOut = true
+    void reader.cancel().catch(() => {})
+  }, bodyTimeoutMs)
   try {
     for (;;) {
       const { value, done } = await reader.read()
+      if (timedOut) throw new IngressError(408, 'body_timeout')
       if (done) break
       size += value.byteLength
       if (size > maxBytes) {
@@ -39,11 +45,17 @@ async function readJson(request, maxBytes) {
     void reader.cancel().catch(() => {})
     throw new IngressError(400, 'invalid_request')
   } finally {
+    clearTimeout(timeout)
     reader.releaseLock()
   }
 }
 
-export function publicIngress({ origins, accept, maxBytes = 20 * 1024 }) {
+export function publicIngress({
+  origins,
+  accept,
+  maxBytes = 20 * 1024,
+  bodyTimeoutMs = 10000,
+}) {
   return async (request) => {
     const origin = request.headers.get('origin')
     const allowed = origin !== null && origins.has(origin)
@@ -67,7 +79,9 @@ export function publicIngress({ origins, accept, maxBytes = 20 * 1024 }) {
     if (request.method !== 'POST')
       return json(405, 'method_not_allowed', { Allow: 'POST, OPTIONS' })
     try {
-      const outcome = await accept(await readJson(request, maxBytes))
+      const outcome = await accept(
+        await readJson(request, maxBytes, bodyTimeoutMs),
+      )
       if (outcome === 'accepted') return json(202, 'accepted')
       if (outcome === 'rate_limited')
         return json(429, 'rate_limited', {

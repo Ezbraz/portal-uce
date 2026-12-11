@@ -6,6 +6,8 @@ O professor responsável e o administrador consultam `comments` com as política
 
 ## Ingresso público
 
+A leitura do corpo dos formulários públicos tem prazo de dez segundos. O timeout cancela a leitura antes da RPC e retorna HTTP 408.
+
 O navegador chama a Edge Function `receive-comment`. O endpoint aceita POST com JSON e OPTIONS para preflight. Valida UUID, estrutura exata do objeto, nome de até 120 caracteres, texto de até 4.000 caracteres e campo-armadilha vazio. Limita o corpo a 20 KiB durante a leitura. Um timeout limita a chamada ao banco e as respostas não incluem detalhes internos. A função não registra o nome, texto, conteúdo da requisição nem credenciais.
 
 A migration 09 cria `ingest_public_comment`, executável por `service_role`. A RPC usa operações atômicas de PostgreSQL em janelas fixas de um minuto. Consome até 60 tentativas válidas por minuto em todo o ingresso, confirma que o projeto está publicado e permite até cinco tentativas por minuto por projeto. Os contadores persistem no schema privado entre instâncias da função. Quando aceita o envio, a RPC chama `receive_comment` na mesma transação e registra o comentário como pendente. A resposta de limite é HTTP 429.

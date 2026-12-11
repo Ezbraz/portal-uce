@@ -12,6 +12,8 @@ Os campos opcionais de contato são uma decisão provisória enquanto o ART_01 �
 
 ## Edge Function e proteção
 
+A infraestrutura compartilhada encerra a leitura do corpo após dez segundos, antes de enviar conteúdo incompleto ao banco.
+
 `receive-proposal` reutiliza a infraestrutura de CORS, leitura limitada, chamada ao banco e respostas genéricas de comentários. `verify_jwt = false` fica nos endpoints de ingresso público. A função aceita POST JSON e OPTIONS. O handler valida a lista exata de campos, tipo, texto, contatos e campo-armadilha. Campos de situação são recusados. O limite de 160 KiB suporta 12.000 caracteres Unicode inclusive quando pares substitutos são escapados em JSON. O limite de comentários permanece em 20 KiB.
 
 A migration 10 cria `ingest_public_proposal` com execução restrita a `service_role` na API. O contador persistente usa uma janela fixa de um minuto e uma cota provisória de 12 tentativas válidas por minuto em todo o mural. A gravação por `receive_proposal` e o consumo da cota ocorrem na mesma transação. A cota de propostas é independente das cotas de comentários. O excesso recebe HTTP 429. A função não usa IP nem identificadores arbitrários do cliente para aplicar a cota.

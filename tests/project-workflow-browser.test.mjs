@@ -847,12 +847,40 @@ test(
         .evaluate((node) => node === node.ownerDocument.activeElement),
       true,
     )
+    const savesBeforeCancel = requests.filter(
+      ([name]) => name === 'save_project_work',
+    ).length
+    for (const [key, focus] of [
+      ['Tab', 'Confirmar envio'],
+      ['Tab', 'Cancelar'],
+      ['Shift+Tab', 'Confirmar envio'],
+    ]) {
+      await student.keyboard.press(key)
+      assert.ok(
+        await confirmSend
+          .getByRole('button', { name: focus })
+          .evaluate(
+            (node) =>
+              node === node.ownerDocument.activeElement &&
+              !node.closest('[aria-hidden="true"]'),
+          ),
+      )
+    }
     if (process.env.UCE_TEST_UI_REVIEW === '1') {
       const { auditDialog } = await import('./ui-audit.mjs')
       await auditDialog(student, 'confirmacao-envio')
     }
     await student.keyboard.press('Escape')
     await confirmSend.waitFor({ state: 'hidden' })
+    await student.waitForFunction(
+      () =>
+        globalThis.document.activeElement?.textContent?.trim() ===
+        'Enviar para avaliação',
+    )
+    assert.equal(
+      requests.filter(([name]) => name === 'save_project_work').length,
+      savesBeforeCancel,
+    )
     await student.getByRole('button', { name: 'Enviar para avaliação' }).click()
     await confirmSend.getByRole('button', { name: 'Confirmar envio' }).click()
     await student.getByText('Aguardando avaliação', { exact: true }).waitFor()

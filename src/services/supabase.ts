@@ -1,5 +1,8 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import { isSupabasePublishableKey } from '@/services/supabase-config'
+import {
+  isSupabasePublicUrl,
+  isSupabasePublishableKey,
+} from '@/services/supabase-config'
 import type { Database } from '@/types/database.types'
 
 let client: SupabaseClient<Database> | undefined
@@ -11,6 +14,12 @@ function configuration() {
   if (!url || !key) {
     throw new Error(
       'Configure VITE_SUPABASE_URL e VITE_SUPABASE_PUBLISHABLE_KEY para acessar o Supabase.',
+    )
+  }
+
+  if (!isSupabasePublicUrl(url)) {
+    throw new Error(
+      'VITE_SUPABASE_URL deve conter somente a origem pública do Supabase.',
     )
   }
 

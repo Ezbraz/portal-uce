@@ -2,6 +2,8 @@
 
 O ART_01 organiza os requisitos nos intervalos abaixo. A rastreabilidade usa a numeração individual fornecida pelo solicitante e mantém os demais requisitos agrupados por módulo.
 
+A [matriz de aceitação individual](./ACCEPTANCE_MATRIX.md) reúne os 39 identificadores e diferencia implementação, simulação, validação real e bloqueios. Os requisitos cujo texto individual ainda não consta do material disponível mantêm a rastreabilidade pelo grupo correspondente.
+
 | Intervalo oficial               | Módulo                          | Base existente e pendências                                                                                                                                                                              |
 | ------------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | RF-001, RF-003, RF-004 e RF-005 | Listagem e consulta do catálogo | Catálogo público com busca, filtros, contagem, ordenação e paginação.                                                                                                                                    |

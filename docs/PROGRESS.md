@@ -13,7 +13,7 @@
 | 09    | Interesse e seleção               | Implementada. Migration 11 e homologação na stack completa pendentes.                                                                       |
 | 10    | Imagens e documentos              | Implementada. Migration 12, publicação da função e homologação na stack completa pendentes.                                                 |
 | 11    | Refinamento visual                | Entregue. A busca de equipes requer a migration 13. Homologação integrada e revisão assistiva manual pendentes.                             |
-| 12    | Testes e auditoria                | Pendente.                                                                                                                                   |
+| 12    | Testes e auditoria                | Auditoria local entregue. Homologação de infraestrutura, confirmação do ART_01 integral e ajustes de configuração pendentes.                |
 | 13    | Deploy e documentação             | Pendente.                                                                                                                                   |
 
 ## Validação do banco
@@ -76,3 +76,9 @@ Na etapa 06, o solicitante adiou o SMTP personalizado para a etapa 13. A homolog
 - As treze migrations e 141 verificações SQL passaram em PostgreSQL 17.5 via PGlite, com Auth e Storage simulados. A fixture de homologação criou o projeto publicado e as quatro situações de desenvolvimento no banco isolado.
 - Passaram 14 testes de handlers e suítes Chromium, com três testes de infraestrutura real pendentes. Foram revisadas 38 rotas em 39 cenários, em 375, 768, 1024 e 1440 px. O axe-core não apontou violações nas 53 verificações executadas, incluindo o diálogo de submissão.
 - A entrada do JavaScript passou de 883,17 kB para 395,48 kB. A soma inicial com preloads passou para 659,56 kB. O build concluiu sem aviso de chunk acima de 500 kB. [Revisão visual e acessibilidade](./UI_UX_REVIEW.md)
+
+## Validação da etapa 12
+
+- `npm ci`, lint, verificação de tipos e de formatação passaram. O build passou com configuração sintética. A configuração local contém um caminho adicional na URL do Supabase e foi preservada para conferência com o responsável.
+- Passaram 141 verificações SQL em PostgreSQL embarcado e 16 testes de handlers, configuração e Chromium. As 53 verificações axe-core não indicaram violações. O teste de teclado percorreu o diálogo, retornou ao acionador com Escape e confirmou ausência de salvamento ao cancelar.
+- Três testes que exigem a stack Supabase real ficaram pendentes. As treze migrations originais foram preservadas. Não houve alteração remota. [Auditoria](./FINAL_AUDIT.md) · [Testes](./TEST_REPORT.md) · [Homologação](./HOMOLOGATION.md)

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { serverRpc } from '../supabase/functions/_shared/public-ingress.mjs'
+import {
+  publicIngress,
+  serverRpc,
+} from '../supabase/functions/_shared/public-ingress.mjs'
 import { receiveComment } from '../supabase/functions/receive-comment/handler.mjs'
 
 const origin = 'http://localhost:5173'
@@ -9,6 +12,34 @@ const valid = {
   name: ' Visitante de teste ',
   comment: ' <script>alert(1)</script> ',
 }
+
+test('interrompe a leitura lenta antes de chamar o backend', async () => {
+  let cancelled = false
+  const slowBody = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode('{'))
+    },
+    cancel() {
+      cancelled = true
+    },
+  })
+  const handle = publicIngress({
+    origins: new Set([origin]),
+    bodyTimeoutMs: 15,
+    accept: () => assert.fail('Corpo incompleto não pode chegar ao backend'),
+  })
+  const response = await handle(
+    new Request('http://localhost/', {
+      method: 'POST',
+      headers: { origin, 'content-type': 'application/json' },
+      body: slowBody,
+      duplex: 'half',
+    }),
+  )
+  assert.equal(response.status, 408)
+  assert.equal(cancelled, true)
+  assert.deepEqual(await response.json(), { code: 'body_timeout' })
+})
 
 const request = (options = {}) =>
   new Request('http://localhost/functions/v1/receive-comment', {
