@@ -21,7 +21,11 @@ O Vite inclui as variáveis `VITE_*` usadas no código entregue ao navegador. Ma
 
 ## Banco de dados
 
-Consulte o [modelo e procedimento de migrations](docs/DATABASE.md), a [matriz de permissões](docs/PERMISSIONS.md), a [rastreabilidade provisória dos requisitos](docs/REQUIREMENTS.md) e o [progresso](docs/PROGRESS.md).
+Consulte o [modelo e procedimento de migrations](docs/DATABASE.md), a [matriz de permissões](docs/PERMISSIONS.md), a [rastreabilidade por módulos](docs/REQUIREMENTS.md) e o [progresso](docs/PROGRESS.md).
+
+## Interface
+
+O [sistema visual](docs/DESIGN_SYSTEM.md) documenta os tokens, os componentes e as rotas. O catálogo e o mural consultam exemplos demonstrativos isolados em `src/fixtures/` nesta etapa.
 
 ## Comandos
 
