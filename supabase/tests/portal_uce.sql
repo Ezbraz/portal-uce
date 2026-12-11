@@ -495,5 +495,77 @@ select pg_temp.check_that(
   'removing the inherited asset from a later draft leaves the published association untouched'
 );
 
+select pg_temp.check_that(
+  (select count(*) = 3 from public.read_project_team(pg_temp.fixture('project'))),
+  'student reads linked roster and responsible professor'
+);
+select pg_temp.expect_error(
+  $$select public.save_academic_term('TESTE', '2026-01-01', '2026-06-01')$$,
+  '42501', 'student cannot create an academic term'
+);
+select pg_temp.expect_error(
+  $$select public.save_project_work(pg_temp.fixture('project'), pg_temp.fixture('later_revision'),
+    '2000-01-01', 'Obsoleto', '', '', '', '', '', '', '', '')$$,
+  '40001', 'stale draft save cannot overwrite newer content'
+);
+select pg_temp.expect_error(
+  $$select public.save_project_work(pg_temp.fixture('project'), pg_temp.fixture('later_revision'),
+    (select updated_at from public.project_versions where id = pg_temp.fixture('later_revision')),
+    'Gravação parcial', '', '', '', '', '', '', '', '', submit_for_review => true)$$,
+  '23514', 'invalid submission rolls back the complete save'
+);
+select pg_temp.check_that(
+  (select title = 'Revisão apenas textual' and status = 'draft'
+    from public.project_versions where id = pg_temp.fixture('later_revision')),
+  'draft retains original title after failed submission'
+);
+select public.save_project_work(pg_temp.fixture('project'), pg_temp.fixture('later_revision'),
+  (select updated_at from public.project_versions where id = pg_temp.fixture('later_revision')),
+  'Atualização da etapa 06', 'Descrição', 'Objetivos', '', '', 'Comunidade', '', '', '', submit_for_review => true);
+select set_config('uce.test_atomic_token', review_token::text, true)
+from public.project_versions where id = pg_temp.fixture('later_revision');
+select pg_temp.expect_error(
+  $$select public.save_project_work(pg_temp.fixture('project'), pg_temp.fixture('later_revision'),
+    (select updated_at from public.project_versions where id = pg_temp.fixture('later_revision')),
+    'Reenvio duplicado', 'Descrição', 'Objetivos', '', '', '', '', '', '', submit_for_review => true)$$,
+  '23514', 'duplicate submission is rejected while under review'
+);
+
+select set_config('request.jwt.claim.sub', pg_temp.fixture('professor')::text, true);
+select pg_temp.check_that(
+  not exists (select 1 from public.read_project_team(pg_temp.fixture('project'))),
+  'unassigned professor cannot read linked roster'
+);
+
+select set_config('request.jwt.claim.sub', pg_temp.fixture('admin')::text, true);
+select pg_temp.expect_error(
+  $$select public.save_academic_term('PERIODO-INVALIDO', '2026-06-01', '2026-01-01')$$,
+  '23514', 'invalid term dates are rejected'
+);
+select set_config('uce.test_managed_term', public.save_academic_term(
+  'QA-' || left(gen_random_uuid()::text, 12), '2026-01-01', '2026-06-01'
+)::text, true);
+select public.save_academic_term('QA-' || left(pg_temp.fixture('managed_term')::text, 12),
+  '2026-02-01', '2026-07-01', pg_temp.fixture('managed_term'));
+select pg_temp.check_that(
+  (select starts_on = '2026-02-01' and ends_on = '2026-07-01' from public.academic_terms where id = pg_temp.fixture('managed_term')),
+  'administrator can create and update a term'
+);
+select pg_temp.expect_error(
+  $$delete from public.academic_terms where id = pg_temp.fixture('term')$$,
+  '42501', 'administrator cannot directly delete linked terms'
+);
+select public.review_project_version(pg_temp.fixture('project'), pg_temp.fixture('later_revision'), pg_temp.fixture('atomic_token'), true);
+set local role anon;
+select pg_temp.check_that(
+  (select title = 'Atualização da etapa 06' and target_audience = 'Comunidade'
+    from public.published_projects where id = pg_temp.fixture('project')),
+  'administrator publishes the atomically submitted revision'
+);
+select pg_temp.expect_error(
+  $$select * from public.read_project_team(pg_temp.fixture('project'))$$,
+  '42501', 'anonymous cannot execute private roster projection'
+);
+
 reset role;
 rollback;

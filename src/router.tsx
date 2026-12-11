@@ -5,6 +5,12 @@ import { AuthLayout } from '@/layouts/auth-layout'
 import { PublicLayout } from '@/layouts/public-layout'
 import { RootLayout, RouteError, RouteLoading } from '@/layouts/root-layout'
 import { AboutPage } from '@/pages/about-page'
+import { AcademicTermsPage } from '@/pages/academic-terms-page'
+import {
+  NewProjectPage,
+  WorkspaceProjectPage,
+  WorkspaceProjectsPage,
+} from '@/pages/project-workspace-pages'
 import {
   AccountProfilePage,
   AccountStatusPage,
@@ -113,6 +119,26 @@ export const router = createBrowserRouter([
         element: <ProtectedArea role="student" />,
         children: [
           {
+            path: 'estudante/projetos',
+            Component: WorkspaceProjectsPage,
+            handle: { title: 'Meus projetos' },
+          },
+          {
+            path: 'estudante/projetos/novo',
+            Component: NewProjectPage,
+            handle: { title: 'Novo projeto' },
+          },
+          {
+            path: 'estudante/projetos/:id',
+            Component: WorkspaceProjectPage,
+            handle: { title: 'Projeto' },
+          },
+          {
+            path: 'estudante/projetos/:id/editar',
+            Component: WorkspaceProjectPage,
+            handle: { title: 'Editar projeto' },
+          },
+          {
             path: 'estudante',
             Component: WorkspaceHomePage,
             handle: { title: 'Estudante' },
@@ -123,6 +149,21 @@ export const router = createBrowserRouter([
         element: <ProtectedArea role="professor" />,
         children: [
           {
+            path: 'professor/projetos',
+            Component: WorkspaceProjectsPage,
+            handle: { title: 'Projetos orientados' },
+          },
+          {
+            path: 'professor/avaliacoes',
+            Component: WorkspaceProjectsPage,
+            handle: { title: 'Avaliações' },
+          },
+          {
+            path: 'professor/projetos/:id',
+            Component: WorkspaceProjectPage,
+            handle: { title: 'Projeto' },
+          },
+          {
             path: 'professor',
             Component: WorkspaceHomePage,
             handle: { title: 'Professor' },
@@ -132,6 +173,21 @@ export const router = createBrowserRouter([
       {
         element: <ProtectedArea role="admin" />,
         children: [
+          {
+            path: 'admin/projetos',
+            Component: WorkspaceProjectsPage,
+            handle: { title: 'Projetos' },
+          },
+          {
+            path: 'admin/projetos/:id',
+            Component: WorkspaceProjectPage,
+            handle: { title: 'Projeto' },
+          },
+          {
+            path: 'admin/periodos',
+            Component: AcademicTermsPage,
+            handle: { title: 'Períodos letivos' },
+          },
           {
             path: 'admin',
             Component: WorkspaceHomePage,

@@ -318,6 +318,12 @@ export function AdminUsersPage() {
                         'Sem registro'}
                     </dd>
                   </div>
+                  <div>
+                    <dt className="font-semibold text-primary">
+                      Identificador da conta
+                    </dt>
+                    <dd className="wrap-anywhere">{user.id}</dd>
+                  </div>
                 </dl>
                 {user.id === state.profile.id ? (
                   <p className="text-sm text-muted-foreground">

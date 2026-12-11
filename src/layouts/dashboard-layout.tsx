@@ -14,9 +14,10 @@ export function DashboardLayout({
   role: keyof typeof privateAreas
   children: ReactNode
 }) {
-  const { title, sections } = privateAreas[role]
+  const { title, sections, links } = privateAreas[role]
   const workspaceNavigation = [
     { to: `/${role}`, label: 'Visão geral' },
+    ...links,
     ...(role === 'admin' ? [{ to: '/admin/usuarios', label: 'Usuários' }] : []),
     { to: '/perfil', label: 'Meu perfil' },
     { to: '/', label: 'Voltar ao portal' },

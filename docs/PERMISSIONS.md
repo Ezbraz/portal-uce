@@ -1,4 +1,4 @@
-# Permissões e segurança
+﻿# Permissões e segurança
 
 O papel de negócio vem de `public.profiles`. As funções consultam a situação da conta no banco a cada operação. Um token emitido para alguém que foi desativado continua tendo acesso apenas às projeções públicas. O visitante usa a função PostgreSQL `anon` por meio da chave publicável.
 
@@ -58,6 +58,8 @@ As views do catálogo e da moderação executam a consulta com permissões do do
 | `receive_comment`, `receive_proposal`                                                                                | Chamadas com credencial de servidor recebem conteúdo como pendente. Comentário exige projeto publicado. Contato da proposta é salvo na mesma transação, em tabela privada.                    |
 | `moderate_comment`, `moderate_proposal`                                                                              | Responsável ou administrador modera comentários. Administrador modera propostas. A decisão é sobre registro pendente.                                                                         |
 | `select_proposal`, `advance_proposal`                                                                                | Responsável pelo projeto ou administrador opera uma proposta aprovada e segue as etapas configuradas. Seleção e avanço são serializados na proposta.                                          |
+
+A etapa 06 acrescenta três RPCs. `read_project_team` consulta a equipe do projeto sob a mesma autorização de leitura. `save_project_work` exige permissão de edição e verifica a revisão antes de salvar e, opcionalmente, enviar em uma transação. `save_academic_term` concede cadastro e edição de períodos apenas a administradores aprovados. [Fluxo de projetos](./PROJECT_WORKFLOW.md)
 
 ## Ingresso de visitantes
 

@@ -7,7 +7,7 @@
 | 03    | Identidade visual e layout        | Entregue. Sistema visual provisório, componentes, layouts e navegação com conteúdo demonstrativo.                                           |
 | 04    | Autenticação e usuários           | Implementada. Homologação na stack completa e automação de convites privilegiados pendentes.                                                |
 | 05    | Catálogo público                  | Implementado. Aplicação da migration 07 e homologação HTTP na stack completa pendentes.                                                     |
-| 06    | Cadastro e publicação de projetos | Pendente.                                                                                                                                   |
+| 06    | Cadastro e publicação de projetos | Implementada. Migration 08 e homologação Supabase completa pendentes.                                                                       |
 | 07    | Comentários                       | Pendente.                                                                                                                                   |
 | 08    | Mural de propostas                | Pendente.                                                                                                                                   |
 | 09    | Interesse e seleção               | Pendente.                                                                                                                                   |
@@ -39,3 +39,10 @@
 
 - As sete migrations e 61 verificações SQL passaram em PostgreSQL embarcado. A suíte Chromium com API simulada passou por busca, filtros combinados, paginação, detalhes, download e nova tentativa após erro.
 - A migration 07 e os testes HTTP com PostgREST e Storage na stack completa ficam pendentes de homologação. [Catálogo público](./CATALOG.md)
+
+Na etapa 06, o solicitante adiou o SMTP personalizado para a etapa 13. A homologação inicial usará contas de teste confirmadas manualmente. Consulte [PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md).
+
+## Validação da etapa 06
+
+- As oito migrations e 73 verificações SQL passaram em PostgreSQL embarcado. A cobertura inclui autorização, parecer, reenvio, preservação da publicação, rollback do envio inválido, rejeição de gravação desatualizada e gestão de períodos.
+- As três suítes Chromium passaram com APIs simuladas em loopback. Elas cobrem autenticação, catálogo e fluxo completo de projetos. A homologação com Auth, PostgREST e Storage reais continua pendente.

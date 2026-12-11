@@ -129,6 +129,13 @@ export function WorkspaceHomePage() {
           <Link to="/admin/usuarios">Gerenciar usuários</Link>
         </Button>
       )}
+      <div className="flex flex-wrap gap-3">
+        {area.links.map(({ to, label }) => (
+          <Button key={to} asChild variant="outline" className="h-11 px-4">
+            <Link to={to}>{label}</Link>
+          </Button>
+        ))}
+      </div>
       <section aria-label="Próximas etapas" className="grid gap-3">
         <h2 className="text-xl font-semibold text-primary">Seções previstas</h2>
         <ul className="list-inside list-disc space-y-2 text-muted-foreground">

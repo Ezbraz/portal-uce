@@ -1,4 +1,4 @@
-# Banco de dados
+﻿# Banco de dados
 
 O Portal UCE usa PostgreSQL no Supabase. A identidade vive em `auth.users`. O perfil, as permissões e os dados acadêmicos vivem no banco do portal. As relações de acesso estão detalhadas em [PERMISSIONS.md](./PERMISSIONS.md).
 
@@ -64,7 +64,7 @@ As views `published_projects`, `published_project_assets`, `published_project_co
 - Professor responsável e administrador gerenciam o vínculo de estudantes aprovados. O criador mantém sua permissão e a lista fica bloqueada durante a avaliação. A aprovação registra os nomes dos participantes vinculados e do professor então responsável enquanto o projeto está bloqueado. Edições de nome, vínculos e reatribuições aparecem no catálogo quando uma nova versão é aprovada. Para publicações anteriores, a migration usa os vínculos e nomes disponíveis no momento da aplicação, pois o schema anterior não guardava esse histórico.
 - A moderação da proposta segue `pending → approved | rejected`. O desenvolvimento segue `available → under_evaluation → in_development → completed`. A seleção usa um projeto já existente, vincula a proposta e avança a etapa na mesma transação. Múltiplos projetos por proposta, reabertura, desistência, seleção de interessados e critérios para concluir dependem de validação.
 - O perfil aprovado habilita operações autenticadas. As FKs preservam vínculos acadêmicos e registros de moderação. Para suspender acesso, use a desativação da conta. A política de retenção e eliminação de dados pessoais ainda precisa de definição institucional.
-- Os períodos letivos reais, os campos acadêmicos exigidos e a validação de matrícula precisam ser confirmados com a coordenação. A inclusão de períodos ficou reservada ao operador do banco nesta etapa.
+- Os períodos letivos reais, os campos acadêmicos exigidos e a validação de matrícula precisam ser confirmados com a coordenação. A etapa 06 oferece cadastro e edição por administradores aprovados via RPC. Consulte [PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md).
 
 ## Storage
 
@@ -83,7 +83,7 @@ npx --yes supabase@3.6.0 start
 npx --yes supabase@3.6.0 db reset
 ```
 
-`db reset` sem destino remoto recria a base local. Execute-o em uma base local descartável. As seis migrations são aplicadas em ordem e incluem as disciplinas. Os exemplos fictícios são opcionais e ficam em `supabase/seeds/demo.sql`, fora do fluxo automático.
+`db reset` sem destino remoto recria a base local. Execute-o em uma base local descartável. As migrations são aplicadas em ordem e incluem as disciplinas. Os exemplos fictícios são opcionais e ficam em `supabase/seeds/demo.sql`, fora do fluxo automático.
 
 Use o PostgreSQL local indicado por `npx --yes supabase@3.6.0 status`. Os exemplos abaixo usam o host e a porta locais padrão. Forneça a credencial de desenvolvimento pelo prompt do `psql`.
 

@@ -66,3 +66,5 @@ Inicie uma stack local descartável com `npx --yes supabase@3.6.0 start`. Se pre
 `tests/auth-browser.test.mjs` exercita a interface e o SDK contra um servidor HTTP simulado no loopback e bloqueia requisições externas. Defina `UCE_TEST_CHROME_PATH` com o executável do Chrome ou Chromium e rode `node --test tests/auth-browser.test.mjs`.
 
 `tests/auth-local.test.mjs` usa Auth, RLS, a RPC e o Mailpit da stack real. Prepare o primeiro administrador na base descartável. Defina `UCE_TEST_ENABLE=1`, `UCE_TEST_PUBLISHABLE_KEY`, `UCE_TEST_ADMIN_EMAIL` e `UCE_TEST_ADMIN_PASSWORD` com valores locais. Os destinos opcionais `UCE_TEST_API_URL`, `UCE_TEST_MAILPIT_URL` e `UCE_TEST_APP_URL` são restritos a loopback. Rode `node --test tests/auth-local.test.mjs`. A suíte cria uma conta fictícia com endereço único na base local.
+
+A configuração de SMTP personalizado foi adiada para a etapa 13 por decisão do solicitante. A homologação inicial usa contas de teste confirmadas manualmente.

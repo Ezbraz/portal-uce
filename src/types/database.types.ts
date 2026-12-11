@@ -948,6 +948,16 @@ export type Database = {
         Args: { target_project_id: string }
         Returns: string
       }
+      read_project_team: {
+        Args: { target_project_id: string }
+        Returns: {
+          approved: boolean
+          can_edit: boolean
+          display_name: string
+          profile_id: string
+          role: Database['public']['Enums']['account_role']
+        }[]
+      }
       receive_comment: {
         Args: {
           comment_text: string
@@ -984,6 +994,15 @@ export type Database = {
         }
         Returns: undefined
       }
+      save_academic_term: {
+        Args: {
+          target_term_id?: string
+          term_code: string
+          term_end: string
+          term_start: string
+        }
+        Returns: string
+      }
       save_project_details: {
         Args: {
           new_activities?: string
@@ -1008,6 +1027,26 @@ export type Database = {
           target_version_id: string
         }
         Returns: undefined
+      }
+      save_project_work: {
+        Args: {
+          expected_updated_at: string
+          new_activities: string
+          new_description: string
+          new_ends_on?: string
+          new_methodology: string
+          new_objectives: string
+          new_partners: string
+          new_project_stage: string
+          new_results: string
+          new_starts_on?: string
+          new_target_audience: string
+          new_title: string
+          submit_for_review?: boolean
+          target_project_id: string
+          target_version_id: string
+        }
+        Returns: string
       }
       select_proposal: {
         Args: { target_project_id: string; target_proposal_id: string }

@@ -8,14 +8,23 @@ export const publicNavigation = [
 export const privateAreas = {
   estudante: {
     title: 'Estudante',
-    sections: ['Meus projetos', 'Meus interesses'],
+    sections: ['Meus interesses'],
+    links: [{ to: '/estudante/projetos', label: 'Meus projetos' }],
   },
   professor: {
     title: 'Professor',
-    sections: ['Projetos para avaliação', 'Meus interesses'],
+    sections: ['Meus interesses'],
+    links: [
+      { to: '/professor/projetos', label: 'Projetos orientados' },
+      { to: '/professor/avaliacoes', label: 'Avaliações' },
+    ],
   },
   admin: {
     title: 'Administração',
-    sections: ['Projetos', 'Moderação'],
+    sections: ['Moderação'],
+    links: [
+      { to: '/admin/projetos', label: 'Projetos' },
+      { to: '/admin/periodos', label: 'Períodos letivos' },
+    ],
   },
 } as const

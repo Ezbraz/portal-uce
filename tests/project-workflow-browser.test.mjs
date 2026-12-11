@@ -1,0 +1,451 @@
+import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
+import { test } from 'node:test'
+import { chromium } from 'playwright-core'
+
+const id = (value) =>
+  `00000000-0000-4000-8000-${String(value).padStart(12, '0')}`
+const discipline = { id: id(1), name: 'UCE I', code: 'UCE-I' }
+const term = {
+  id: id(2),
+  code: 'QA-01',
+  starts_on: '2026-01-01',
+  ends_on: '2026-06-30',
+}
+const profiles = Object.fromEntries(
+  [
+    ['student', 'student', 3],
+    ['teacher', 'professor', 4],
+    ['other', 'professor', 5],
+    ['admin', 'admin', 6],
+    ['member', 'student', 7],
+  ].map(([name, role, number]) => [
+    name,
+    { id: id(number), display_name: name, role, status: 'approved' },
+  ]),
+)
+
+test(
+  'fluxo de projetos no Chromium com API simulada em loopback',
+  {
+    skip: !process.env.UCE_TEST_CHROME_PATH && 'Informe UCE_TEST_CHROME_PATH.',
+    timeout: 90_000,
+  },
+  async (t) => {
+    let project
+    let work
+    let published
+    let termRows = [term]
+    let roster = []
+    let failed = false
+    let counter = 20
+    const assets = []
+    const requests = []
+    const api = createServer(async (request, response) => {
+      const { pathname, searchParams } = new URL(
+        request.url,
+        'http://127.0.0.1',
+      )
+      response.setHeader('Access-Control-Allow-Origin', '*')
+      response.setHeader(
+        'Access-Control-Allow-Headers',
+        request.headers['access-control-request-headers'] ?? 'apikey',
+      )
+      response.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+      const send = (data, status = 200) =>
+        response
+          .writeHead(status, { 'Content-Type': 'application/json' })
+          .end(JSON.stringify(data))
+      if (request.method === 'OPTIONS') return response.writeHead(204).end()
+      const chunks = []
+      for await (const chunk of request) chunks.push(chunk)
+      const body = chunks.length
+        ? JSON.parse(Buffer.concat(chunks).toString())
+        : {}
+      const actor = request.headers.authorization?.slice(7)
+      const profile = profiles[actor]
+      if (pathname === '/auth/v1/token') {
+        const name = body.email?.split('@')[0]
+        const user = profiles[name]
+        if (!user)
+          return send(
+            { code: 'invalid_credentials', msg: 'Fixture login denied' },
+            400,
+          )
+        const now = Math.floor(Date.now() / 1000)
+        return send({
+          access_token: name,
+          refresh_token: `refresh-${name}`,
+          token_type: 'bearer',
+          expires_in: 3600,
+          expires_at: now + 3600,
+          user: {
+            id: user.id,
+            email: body.email,
+            email_confirmed_at: '2026-01-01T00:00:00Z',
+            aud: 'authenticated',
+            app_metadata: {},
+            user_metadata: {},
+            created_at: '2026-01-01T00:00:00Z',
+          },
+        })
+      }
+      const canRead =
+        project &&
+        profile &&
+        (actor === 'student' || actor === project.teacher || actor === 'admin')
+      const canReview = canRead && actor !== 'student'
+      const denied = () =>
+        send({ code: '42501', message: 'Denied by fixture' }, 403)
+      const resource = pathname.split('/').at(-1)
+      if (pathname.includes('/rpc/')) {
+        requests.push([resource, body])
+        if (resource === 'read_project_team')
+          return send(
+            canRead
+              ? [
+                  {
+                    profile_id: profiles[project.teacher].id,
+                    display_name: project.teacher,
+                    role: 'professor',
+                    approved: true,
+                    can_edit: false,
+                  },
+                  ...roster,
+                ]
+              : [],
+          )
+        if (resource === 'create_project' && actor === 'student') {
+          project = {
+            id: id(10),
+            discipline_id: discipline.id,
+            academic_term_id: term.id,
+            responsible_professor_id: profiles.teacher.id,
+            created_by: profiles.student.id,
+            working_version_id: id(11),
+            published_version_id: null,
+            teacher: 'teacher',
+            disciplines: discipline,
+            academic_terms: term,
+          }
+          work = {
+            id: id(11),
+            version_number: 1,
+            updated_at: '2026-01-01T00:00:00Z',
+            status: 'draft',
+          }
+          roster = [
+            {
+              profile_id: profiles.student.id,
+              display_name: 'student',
+              role: 'student',
+              approved: true,
+              can_edit: true,
+            },
+          ]
+          return send(project.id)
+        }
+        if (
+          resource === 'save_project_work' &&
+          actor === 'student' &&
+          work?.status !== 'in_review'
+        ) {
+          assert.equal(body.expected_updated_at, work.updated_at)
+          for (const [key, value] of Object.entries(body))
+            if (key.startsWith('new_')) work[key.slice(4)] = value
+          if (body.submit_for_review) {
+            work.status = 'in_review'
+            work.review_token = id(++counter)
+            work.review_notes = null
+          }
+          work.updated_at = new Date(
+            1800000000000 + ++counter * 1000,
+          ).toISOString()
+          return send(work.updated_at)
+        }
+        if (resource === 'review_project_version' && canReview) {
+          assert.equal(body.submission_token, work.review_token)
+          if (body.approve) {
+            published = { ...work, status: 'approved' }
+            project.published_version_id = work.id
+            project.working_version_id = null
+            work = null
+          } else {
+            work.status = 'changes_requested'
+            work.review_notes = body.notes
+          }
+          return send(null)
+        }
+        if (
+          resource === 'open_project_revision' &&
+          actor === 'student' &&
+          published &&
+          !work
+        ) {
+          work = {
+            ...published,
+            id: id(12),
+            version_number: 2,
+            status: 'draft',
+            review_token: null,
+          }
+          project.working_version_id = work.id
+          return send(work.id)
+        }
+        if (
+          resource === 'set_project_member' &&
+          canReview &&
+          work?.status !== 'in_review'
+        ) {
+          roster = roster.filter(
+            ({ profile_id }) => profile_id !== body.target_profile_id,
+          )
+          if (!body.remove_member)
+            roster.push({
+              profile_id: profiles.member.id,
+              display_name: 'Participante fictício',
+              role: 'student',
+              approved: true,
+              can_edit: body.allow_edit,
+            })
+          return send(null)
+        }
+        if (
+          resource === 'add_project_asset' &&
+          actor === 'student' &&
+          work?.status !== 'in_review'
+        ) {
+          const asset = {
+            id: id(80),
+            kind: 'link',
+            label: body.material_label,
+            external_url: body.url,
+            version_id: work.id,
+          }
+          assets.push(asset)
+          return send(asset.id)
+        }
+        if (resource === 'save_academic_term' && actor === 'admin') {
+          const termId = body.target_term_id ?? id(90)
+          termRows = [
+            ...termRows.filter(({ id }) => id !== termId),
+            {
+              id: termId,
+              code: body.term_code,
+              starts_on: body.term_start,
+              ends_on: body.term_end,
+            },
+          ]
+          return send(termId)
+        }
+        return denied()
+      }
+      switch (resource) {
+        case 'profiles':
+          return send(profile ? [profile] : [])
+        case 'disciplines':
+          return send([discipline])
+        case 'academic_terms':
+          return send(termRows)
+        case 'project_people':
+          return send([profiles.teacher, profiles.other])
+        case 'projects':
+          return failed
+            ? send({ code: 'TEST', message: 'Connection fixture' }, 500)
+            : send(canRead ? [project] : [])
+        case 'project_versions':
+          return send(canRead ? [work, published].filter(Boolean) : [])
+        case 'project_assets':
+          return send(canRead ? assets : [])
+        case 'project_members':
+          return send(
+            canRead && actor === 'student' ? [{ project_id: project.id }] : [],
+          )
+        case 'published_projects':
+          return send(
+            published
+              ? [
+                  {
+                    ...published,
+                    id: project.id,
+                    version_id: published.id,
+                    disciplines: discipline,
+                    academic_terms: term,
+                    professor_name: 'teacher',
+                    student_names: ['student'],
+                  },
+                ]
+              : [],
+          )
+        case 'published_project_assets':
+          return send(
+            assets.filter(
+              ({ version_id }) =>
+                searchParams.get('version_id') === `eq.${version_id}`,
+            ),
+          )
+        case 'published_project_professors':
+          return send([])
+        default:
+          return send({ message: 'Unexpected fixture resource' }, 404)
+      }
+    })
+    await new Promise((resolve) => api.listen(0, '127.0.0.1', resolve))
+    t.after(
+      () =>
+        new Promise((resolve) => {
+          api.close(resolve)
+          api.closeAllConnections()
+        }),
+    )
+    const apiOrigin = `http://127.0.0.1:${api.address().port}`
+    process.env.VITE_SUPABASE_URL = apiOrigin
+    process.env.VITE_SUPABASE_PUBLISHABLE_KEY =
+      'sb_publishable_portal_uce_workflow_fixture'
+    const { createServer: vite } = await import('vite')
+    const app = await vite({
+      mode: 'test',
+      server: { host: '127.0.0.1', port: 0 },
+    })
+    await app.listen()
+    t.after(() => app.close())
+    const origin = `http://127.0.0.1:${app.httpServer.address().port}`
+    const browser = await chromium.launch({
+      executablePath: process.env.UCE_TEST_CHROME_PATH,
+    })
+    t.after(() => browser.close())
+    async function newPage() {
+      const page = await browser.newPage()
+      page.setDefaultTimeout(10000)
+      page.on('dialog', (dialog) => void dialog.accept())
+      await page.route('**/*', (route) =>
+        [origin, apiOrigin].includes(new URL(route.request().url()).origin)
+          ? route.continue()
+          : route.abort(),
+      )
+      return page
+    }
+    async function login(name, area) {
+      const page = await newPage()
+      await page.goto(`${origin}/entrar`)
+      await page.getByLabel('E-mail').fill(`${name}@example.invalid`)
+      await page.getByLabel('Senha', { exact: true }).fill('Teste-isolado-00')
+      await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+      await page.waitForURL(`**/${area}`)
+      return page
+    }
+    const student = await login('student', 'estudante')
+    await student.goto(`${origin}/estudante/projetos/novo`)
+    await student.getByLabel('Disciplina').selectOption(discipline.id)
+    await student.getByLabel('Período letivo').selectOption(term.id)
+    await student
+      .getByLabel('Professor orientador')
+      .selectOption(profiles.teacher.id)
+    await student.getByRole('button', { name: 'Criar rascunho' }).click()
+    await student.getByRole('button', { name: 'Salvar rascunho' }).click()
+    await student.getByText('Rascunho salvo.').waitFor()
+    await student.getByRole('button', { name: 'Enviar para avaliação' }).click()
+    await student
+      .getByText('Preencha este campo antes de enviar.')
+      .first()
+      .waitFor()
+    assert.equal(
+      requests.filter(([name]) => name === 'save_project_work').length,
+      1,
+    )
+    const teacher = await login('teacher', 'professor')
+    const path = `/projetos/${project.id}`
+    await teacher.goto(`${origin}/professor${path}`)
+    await teacher
+      .getByLabel('Identificador do estudante')
+      .fill(profiles.member.id)
+    await teacher.getByRole('button', { name: 'Vincular estudante' }).click()
+    await teacher.getByText('Participante fictício').waitFor()
+    const other = await login('other', 'professor')
+    await other.goto(`${origin}/professor${path}`)
+    await other
+      .getByText('O projeto não existe ou sua conta não tem acesso.')
+      .waitFor()
+
+    await student
+      .getByLabel('Título', { exact: true })
+      .fill('Primeira publicação')
+    await student
+      .getByLabel('Descrição', { exact: true })
+      .fill('Descrição de teste')
+    await student
+      .getByLabel('Objetivos', { exact: true })
+      .fill('Objetivos de teste')
+    await student.getByLabel('Rótulo do link').fill('Referência')
+    await student
+      .getByLabel('URL HTTPS')
+      .fill('https://example.invalid/material')
+    await student.getByRole('button', { name: 'Adicionar link' }).click()
+    await student.getByText('Link incluído na versão em trabalho.').waitFor()
+    await student.getByRole('button', { name: 'Enviar para avaliação' }).click()
+    await student.getByText('Aguardando avaliação', { exact: true }).waitFor()
+    await student.goto(`${origin}/estudante${path}/editar`)
+    await student.getByText('Edição indisponível').waitFor()
+    const visitor = await newPage()
+    await visitor.goto(`${origin}${path}`)
+    await visitor
+      .getByRole('heading', { name: 'Projeto indisponível' })
+      .waitFor()
+    await teacher.goto(`${origin}/professor/avaliacoes`)
+    await teacher.getByRole('link', { name: 'Abrir avaliação' }).click()
+    await teacher
+      .getByLabel('Justificativa dos ajustes')
+      .fill('Detalhar o impacto.')
+    await teacher.getByRole('button', { name: 'Solicitar ajustes' }).click()
+    await teacher.getByText('Parecer enviado. Ajustes solicitados.').waitFor()
+    await student.goto(`${origin}/estudante${path}/editar`)
+    await student.getByText('Detalhar o impacto.').waitFor()
+    await student.getByLabel('Resultados e impactos').fill('Impacto descrito.')
+    await student.getByRole('button', { name: 'Enviar para avaliação' }).click()
+    await student.getByText('Aguardando avaliação', { exact: true }).waitFor()
+    await teacher.reload()
+    await teacher.getByRole('button', { name: 'Aprovar e publicar' }).click()
+    await teacher.getByText('Versão aprovada e publicada.').waitFor()
+    await visitor.goto(`${origin}/projetos`)
+    await visitor.getByRole('link', { name: 'Primeira publicação' }).click()
+    await visitor
+      .getByRole('heading', { name: 'Primeira publicação' })
+      .waitFor()
+    await student.reload()
+    await student.getByRole('button', { name: 'Abrir revisão' }).click()
+    await student
+      .getByLabel('Título', { exact: true })
+      .fill('Publicação atualizada')
+    await student.getByRole('button', { name: 'Enviar para avaliação' }).click()
+    await student
+      .getByText('Atualização pendente · Aguardando avaliação')
+      .waitFor()
+    await visitor.reload()
+    await visitor
+      .getByRole('heading', { name: 'Primeira publicação' })
+      .waitFor()
+    await teacher.reload()
+    await teacher.getByRole('button', { name: 'Aprovar e publicar' }).click()
+    await teacher.getByText('Versão aprovada e publicada.').waitFor()
+    await visitor.reload()
+    await visitor
+      .getByRole('heading', { name: 'Publicação atualizada' })
+      .waitFor()
+    const admin = await login('admin', 'admin')
+    await admin.goto(`${origin}/admin/periodos`)
+    const newTerm = admin
+      .locator('section')
+      .filter({ has: admin.getByRole('heading', { name: 'Novo período' }) })
+    await newTerm.getByLabel('Código').fill('QA-02')
+    await newTerm.getByLabel('Início').fill('2026-08-01')
+    await newTerm.getByLabel('Término').fill('2026-12-01')
+    await newTerm.getByRole('button', { name: 'Cadastrar período' }).click()
+    await admin.getByText('Período cadastrado.').waitFor()
+    failed = true
+    await student.goto(`${origin}/estudante/projetos`)
+    await student.getByText('Projetos indisponíveis').waitFor()
+    failed = false
+    await student.getByRole('button', { name: 'Tentar novamente' }).click()
+    await student.getByText('Publicação atualizada').waitFor()
+  },
+)
