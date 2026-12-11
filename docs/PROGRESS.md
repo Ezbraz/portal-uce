@@ -12,7 +12,7 @@
 | 08    | Mural de propostas                | Implementada. Migration 10, publicação da função e homologação na stack completa pendentes.                                                 |
 | 09    | Interesse e seleção               | Implementada. Migration 11 e homologação na stack completa pendentes.                                                                       |
 | 10    | Imagens e documentos              | Implementada. Migration 12, publicação da função e homologação na stack completa pendentes.                                                 |
-| 11    | Refinamento visual                | Pendente.                                                                                                                                   |
+| 11    | Refinamento visual                | Entregue. A busca de equipes requer a migration 13. Homologação integrada e revisão assistiva manual pendentes.                             |
 | 12    | Testes e auditoria                | Pendente.                                                                                                                                   |
 | 13    | Deploy e documentação             | Pendente.                                                                                                                                   |
 
@@ -70,3 +70,9 @@ Na etapa 06, o solicitante adiou o SMTP personalizado para a etapa 13. A homolog
 - As doze migrations e 135 verificações SQL passaram em PostgreSQL 17.5 via PGlite, com Auth e Storage simulados. A suíte verificou mediação, permissões no início e na conclusão, cota, substituição e isolamento da publicação.
 - Os handlers e as suítes Chromium passaram com APIs simuladas. A cobertura inclui arquivos abaixo, exatamente no limite e acima de 5.242.880 bytes, validação estrutural, visualização pelo professor, download, perda de confirmação e preservação dos materiais publicados durante a revisão.
 - O Docker local estava indisponível. A homologação HTTP integrada de Auth, PostgREST, Storage e Edge Functions permanece pendente. [Materiais](./MATERIALS.md)
+
+## Validação da etapa 11
+
+- As treze migrations e 141 verificações SQL passaram em PostgreSQL 17.5 via PGlite, com Auth e Storage simulados. A fixture de homologação criou o projeto publicado e as quatro situações de desenvolvimento no banco isolado.
+- Passaram 14 testes de handlers e suítes Chromium, com três testes de infraestrutura real pendentes. Foram revisadas 38 rotas em 39 cenários, em 375, 768, 1024 e 1440 px. O axe-core não apontou violações nas 53 verificações executadas, incluindo o diálogo de submissão.
+- A entrada do JavaScript passou de 883,17 kB para 395,48 kB. A soma inicial com preloads passou para 659,56 kB. O build concluiu sem aviso de chunk acima de 500 kB. [Revisão visual e acessibilidade](./UI_UX_REVIEW.md)

@@ -147,6 +147,25 @@ select set_config('uce.test_project', public.create_project(
 )::text, true);
 select set_config('uce.test_version', working_version_id::text, true)
 from public.projects where id = pg_temp.fixture('project');
+select pg_temp.expect_error(
+  $$select * from public.search_project_students(pg_temp.fixture('project'), 'Conta')$$,
+  '42501', 'student cannot search team candidates'
+);
+select set_config('request.jwt.claim.sub', pg_temp.fixture('unassigned')::text, true);
+select pg_temp.expect_error(
+  $$select * from public.search_project_students(pg_temp.fixture('project'), 'Conta')$$,
+  '42501', 'another professor cannot search this project team'
+);
+select set_config('request.jwt.claim.sub', pg_temp.fixture('professor')::text, true);
+select pg_temp.check_that(
+  (select count(*) = 1 and bool_and(profile_id = pg_temp.fixture('other'))
+   from public.search_project_students(pg_temp.fixture('project'), 'conta'))
+  and not exists (select 1 from public.search_project_students(pg_temp.fixture('project'), 'co')),
+  'responsible professor searches only approved unlinked students by name prefix'
+);
+select pg_temp.check_that(not exists (select 1 from public.project_people where role = 'student'),
+  'reference view no longer exposes a global student directory');
+select set_config('request.jwt.claim.sub', pg_temp.fixture('student')::text, true);
 select set_config('uce.test_second_project', public.create_project(
   (select id from public.disciplines where code = 'UCE-II'), pg_temp.fixture('term'), pg_temp.fixture('professor')
 )::text, true);
@@ -244,6 +263,10 @@ select pg_temp.expect_error(
   $$select public.set_project_member(pg_temp.fixture('project'), pg_temp.fixture('other'), remove_member => true)$$,
   '23514', 'roster is locked during review'
 );
+select pg_temp.expect_error(
+  $$select * from public.search_project_students(pg_temp.fixture('project'), 'Conta')$$,
+  '42501', 'candidate lookup is locked during review'
+);
 select set_config('request.jwt.claim.sub', pg_temp.fixture('student')::text, true);
 select pg_temp.expect_error(
   $$select pg_temp.test_save_version(pg_temp.fixture('project'), pg_temp.fixture('version'),
@@ -259,6 +282,10 @@ select pg_temp.expect_error(
 
 set local role anon;
 select set_config('request.jwt.claim.sub', '', true);
+select pg_temp.expect_error(
+  $$select * from public.search_project_students(pg_temp.fixture('project'), 'Conta')$$,
+  '42501', 'anonymous cannot call the project candidate lookup'
+);
 select pg_temp.check_that(
   not exists (select 1 from public.published_projects where id = pg_temp.fixture('project'))
   and not exists (select 1 from public.published_project_assets where project_id = pg_temp.fixture('project')),

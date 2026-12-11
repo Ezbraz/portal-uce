@@ -331,7 +331,7 @@ test(
     await student.goto(`${origin}/professor`)
     await student.waitForURL('**/estudante')
     await student.reload()
-    await student.getByRole('heading', { name: 'Área de estudante' }).waitFor()
+    await student.getByRole('heading', { name: 'Área do estudante' }).waitFor()
 
     mock.failProfile(true)
     await student.reload()

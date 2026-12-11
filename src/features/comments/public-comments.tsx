@@ -123,7 +123,7 @@ export function PublicComments({ projectId }: { projectId: string }) {
           error={errors.name?.message}
           {...register('name')}
         />
-        <FormField label="Comentário" error={errors.comment?.message}>
+        <FormField label="Comentário" required error={errors.comment?.message}>
           {(props) => (
             <textarea
               {...props}

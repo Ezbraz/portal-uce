@@ -15,7 +15,7 @@ export function PageHeader({
 }: PageHeaderProps) {
   return (
     <header className="flex flex-wrap items-end justify-between gap-5">
-      <div>
+      <div className="min-w-0 wrap-anywhere">
         {eyebrow && (
           <p className="mb-3 text-xs font-semibold tracking-[.15em] text-accent uppercase">
             {eyebrow}

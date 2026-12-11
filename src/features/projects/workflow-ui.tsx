@@ -29,15 +29,17 @@ export function WorkspaceSection({
 export function Choice({
   label,
   error,
+  required,
   children,
   ...props
 }: React.ComponentProps<'select'> & { label: string; error?: string }) {
   return (
-    <FormField label={label} error={error}>
+    <FormField label={label} error={error} required={required}>
       {(field) => (
         <select
           {...props}
           {...field}
+          required={required}
           className="h-11 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm"
         >
           {children}

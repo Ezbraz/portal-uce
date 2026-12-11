@@ -106,6 +106,7 @@ export function ProposalForm() {
       />
       <FormField
         label="Descrição"
+        required
         description="Use até 12.000 caracteres. Evite colocar dados de contato neste campo."
         error={errors.description?.message}
       >
@@ -126,6 +127,7 @@ export function ProposalForm() {
         </legend>
         <AuthInput
           label="Nome de contato"
+          required={false}
           autoComplete="name"
           maxLength={240}
           error={errors.contactName?.message}
@@ -133,6 +135,7 @@ export function ProposalForm() {
         />
         <AuthInput
           label="E-mail de contato"
+          required={false}
           type="email"
           autoComplete="email"
           maxLength={508}

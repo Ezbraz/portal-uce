@@ -47,6 +47,8 @@ O menu móvel oferece acionador identificado, foco contido, fechamento por Escap
 
 Os estados de carregamento, erro e ausência de publicações usam os componentes do sistema visual. [Catálogo público](./CATALOG.md)
 
+Os painéis abrem com atalhos por papel, com título, descrição e ícone para cada destino. `FormField` identifica campos obrigatórios e associa instruções e erros aos controles. A submissão, solicitação de ajustes e publicação usam um diálogo de confirmação Radix com foco inicial em Cancelar. [Auditoria visual](./UI_UX_REVIEW.md)
+
 A galeria de materiais usa uma coluna em telas estreitas e duas a partir de `sm`. As imagens ampliadas abrem em diálogo nativo com fechamento por Escape. O editor oferece seleção de arquivo por campo rotulado ou arraste e informa o processamento sem porcentagem estimada. [Materiais](./MATERIALS.md)
 
 ## Fotografia de abertura

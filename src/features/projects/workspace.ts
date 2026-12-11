@@ -30,6 +30,22 @@ export async function listProfessors(signal: AbortSignal) {
   return data
 }
 
+export async function searchProjectStudents(
+  project: string,
+  name: string,
+  signal: AbortSignal,
+) {
+  if (name.length < 3) return []
+  const { data, error } = await db()
+    .rpc('search_project_students', {
+      target_project_id: project,
+      search_name: name,
+    })
+    .abortSignal(signal)
+  if (error) throw error
+  return data
+}
+
 export async function loadReferences(signal: AbortSignal) {
   const [disciplines, terms, professors] = await Promise.all([
     db()
@@ -45,9 +61,15 @@ export async function loadReferences(signal: AbortSignal) {
 }
 
 const projectFields = '*, disciplines(name), academic_terms(code)'
-export async function listWorkspace(signal: AbortSignal, studentId?: string) {
+export async function listWorkspace(
+  signal: AbortSignal,
+  {
+    studentId,
+    professorNames = true,
+  }: { studentId?: string; professorNames?: boolean } = {},
+) {
   const client = db()
-  const professors = await listProfessors(signal)
+  const professors = professorNames ? await listProfessors(signal) : []
   const size = 50
   const rows = []
   for (let start = 0; ; start += size) {

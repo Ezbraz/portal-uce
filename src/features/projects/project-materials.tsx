@@ -75,6 +75,7 @@ function ProjectImage({
           >
             <img
               src={source}
+              decoding="async"
               onError={() => setFailed(true)}
               alt={asset.label ?? 'Imagem do projeto'}
               className="aspect-video w-full object-contain"

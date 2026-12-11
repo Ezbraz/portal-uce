@@ -21,13 +21,14 @@ const profiles = Object.fromEntries(
     ['admin', 'admin', 6],
     ['member', 'student', 7],
     ['pending', 'student', 8],
+    ['disabled', 'student', 9],
   ].map(([name, role, number]) => [
     name,
     {
       id: id(number),
       display_name: name,
       role,
-      status: name === 'pending' ? 'pending' : 'approved',
+      status: ['pending', 'disabled'].includes(name) ? name : 'approved',
     },
   ]),
 )
@@ -36,7 +37,7 @@ test(
   'projetos, comentários e propostas no Chromium com API simulada em loopback',
   {
     skip: !process.env.UCE_TEST_CHROME_PATH && 'Informe UCE_TEST_CHROME_PATH.',
-    timeout: 90_000,
+    timeout: process.env.UCE_TEST_UI_REVIEW === '1' ? 300_000 : 90_000,
   },
   async (t) => {
     let project
@@ -247,6 +248,29 @@ test(
       }
       if (pathname.includes('/rpc/')) {
         requests.push([resource, body])
+        if (resource === 'search_project_students') {
+          if (
+            !canReview ||
+            work?.status === 'in_review' ||
+            body.target_project_id !== project.id
+          )
+            return denied()
+          return send(
+            'Participante fictício'
+              .toLowerCase()
+              .startsWith(body.search_name.toLowerCase()) &&
+              !roster.some(
+                ({ profile_id }) => profile_id === profiles.member.id,
+              )
+              ? [
+                  {
+                    profile_id: profiles.member.id,
+                    display_name: 'Participante fictício',
+                  },
+                ]
+              : [],
+          )
+        }
         if (['select_proposal', 'advance_proposal'].includes(resource)) {
           const row = proposals.find(({ id }) => id === body.target_proposal_id)
           if (
@@ -590,7 +614,25 @@ test(
           )
         }
         case 'profiles':
-          return send(profile ? [profile] : [])
+          if (searchParams.get('select')?.includes('profile_academic_data')) {
+            return sendComments(
+              actor === 'admin'
+                ? Object.values(profiles).map((account) => ({
+                    ...account,
+                    profile_academic_data:
+                      account.role === 'student'
+                        ? {
+                            enrollment_number: 'DEMO-01',
+                            academic_program: 'Curso de demonstração',
+                          }
+                        : null,
+                  }))
+                : [],
+            )
+          }
+          return send(profile && profile.status !== 'disabled' ? [profile] : [])
+        case 'profile_academic_data':
+          return send([])
         case 'disciplines':
           return send([discipline])
         case 'academic_terms':
@@ -665,12 +707,23 @@ test(
     process.env.VITE_SUPABASE_URL = apiOrigin
     process.env.VITE_SUPABASE_PUBLISHABLE_KEY =
       'sb_publishable_portal_uce_workflow_fixture'
-    const { createServer: vite } = await import('vite')
-    const app = await vite({
-      mode: 'test',
-      server: { host: '127.0.0.1', port: 0 },
-    })
-    await app.listen()
+    const { build, createServer: vite, preview } = await import('vite')
+    const app = await (async () => {
+      if (process.env.UCE_TEST_UI_REVIEW === '1') {
+        const config = {
+          mode: 'test',
+          build: { outDir: 'coverage/ui-review-build' },
+        }
+        await build(config)
+        return preview({ ...config, preview: { host: '127.0.0.1', port: 0 } })
+      }
+      const server = await vite({
+        mode: 'test',
+        server: { host: '127.0.0.1', port: 0 },
+      })
+      await server.listen()
+      return server
+    })()
     t.after(() => app.close())
     const origin = `http://127.0.0.1:${app.httpServer.address().port}`
     const browser = await chromium.launch({
@@ -719,9 +772,11 @@ test(
     const teacher = await login('teacher', 'professor')
     const path = `/projetos/${project.id}`
     await teacher.goto(`${origin}/professor${path}`)
+    await teacher.getByLabel('Nome do estudante').fill('Participante')
+    await teacher.getByRole('button', { name: 'Buscar estudante' }).click()
     await teacher
-      .getByLabel('Identificador do estudante')
-      .fill(profiles.member.id)
+      .getByLabel('Estudante encontrado')
+      .selectOption(profiles.member.id)
     await teacher.getByRole('button', { name: 'Vincular estudante' }).click()
     await teacher.getByText('Participante fictício').waitFor()
     const other = await login('other', 'professor')
@@ -782,6 +837,24 @@ test(
     await sendFile.click()
     await student.getByText('Arquivo incluído na versão em trabalho.').waitFor()
     await student.getByRole('button', { name: 'Enviar para avaliação' }).click()
+    const confirmSend = student.getByRole('alertdialog', {
+      name: 'Enviar versão para avaliação',
+    })
+    await confirmSend.waitFor()
+    assert.equal(
+      await confirmSend
+        .getByRole('button', { name: 'Cancelar' })
+        .evaluate((node) => node === node.ownerDocument.activeElement),
+      true,
+    )
+    if (process.env.UCE_TEST_UI_REVIEW === '1') {
+      const { auditDialog } = await import('./ui-audit.mjs')
+      await auditDialog(student, 'confirmacao-envio')
+    }
+    await student.keyboard.press('Escape')
+    await confirmSend.waitFor({ state: 'hidden' })
+    await student.getByRole('button', { name: 'Enviar para avaliação' }).click()
+    await confirmSend.getByRole('button', { name: 'Confirmar envio' }).click()
     await student.getByText('Aguardando avaliação', { exact: true }).waitFor()
     await student.goto(`${origin}/estudante${path}/editar`)
     await student.getByText('Edição indisponível').waitFor()
@@ -811,14 +884,26 @@ test(
       .getByLabel('Justificativa dos ajustes')
       .fill('Detalhar o impacto.')
     await teacher.getByRole('button', { name: 'Solicitar ajustes' }).click()
+    await teacher
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Enviar parecer' })
+      .click()
     await teacher.getByText('Parecer enviado. Ajustes solicitados.').waitFor()
     await student.goto(`${origin}/estudante${path}/editar`)
     await student.getByText('Detalhar o impacto.').waitFor()
     await student.getByLabel('Resultados e impactos').fill('Impacto descrito.')
     await student.getByRole('button', { name: 'Enviar para avaliação' }).click()
+    await student
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Confirmar envio' })
+      .click()
     await student.getByText('Aguardando avaliação', { exact: true }).waitFor()
     await teacher.reload()
     await teacher.getByRole('button', { name: 'Aprovar e publicar' }).click()
+    await teacher
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Confirmar publicação' })
+      .click()
     await teacher.getByText('Versão aprovada e publicada.').waitFor()
     await visitor.goto(`${origin}/projetos`)
     await visitor.getByRole('link', { name: 'Primeira publicação' }).click()
@@ -892,6 +977,10 @@ test(
       .fill('Publicação atualizada')
     await student.getByRole('button', { name: 'Enviar para avaliação' }).click()
     await student
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Confirmar envio' })
+      .click()
+    await student
       .getByText('Atualização pendente · Aguardando avaliação')
       .waitFor()
     await visitor.reload()
@@ -909,6 +998,10 @@ test(
     )
     await teacher.reload()
     await teacher.getByRole('button', { name: 'Aprovar e publicar' }).click()
+    await teacher
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Confirmar publicação' })
+      .click()
     await teacher.getByText('Versão aprovada e publicada.').waitFor()
     await visitor.reload()
     await visitor
@@ -1159,5 +1252,66 @@ test(
     await admin
       .getByText('“Mural paginado 1” vinculada ao projeto e em avaliação.')
       .waitFor()
+    if (process.env.UCE_TEST_UI_REVIEW === '1') {
+      const { auditRoutes } = await import('./ui-audit.mjs')
+      const blocked = await login('disabled', 'situacao-conta')
+      const publicPages = [
+        ['/', 'inicio'],
+        ['/projetos', 'catalogo'],
+        [path, 'projeto-publicado'],
+        ['/propostas', 'mural'],
+        [proposalPath],
+        ['/propostas/nova', 'enviar-proposta'],
+        ['/sobre'],
+        ['/rota-inexistente'],
+      ]
+      const authPages = [
+        ['/entrar', 'entrar'],
+        ['/cadastro'],
+        ['/recuperar-senha'],
+        ['/redefinir-senha'],
+        ['/confirmar-email'],
+      ]
+      await auditRoutes(origin, [
+        ...[...publicPages, ...authPages].map(([route, capture]) => [
+          visitor,
+          route,
+          capture,
+        ]),
+        [pending, '/aguardando-aprovacao'],
+        [blocked, '/situacao-conta'],
+        [student, '/estudante', 'painel-estudante'],
+        [student, '/estudante/projetos'],
+        [student, '/estudante/projetos/novo'],
+        [student, `/estudante${path}`],
+        [student, '/estudante/interesses'],
+        [student, '/perfil'],
+        [teacher, '/professor', 'painel-professor'],
+        [teacher, '/professor/projetos'],
+        [teacher, '/professor/avaliacoes'],
+        [teacher, `/professor${path}`],
+        [teacher, '/professor/comentarios'],
+        [teacher, '/professor/propostas'],
+        [teacher, '/professor/interesses'],
+        [admin, '/admin', 'painel-administracao'],
+        [admin, '/admin/projetos'],
+        [admin, `/admin${path}`],
+        [admin, '/admin/periodos', 'periodos'],
+        [admin, '/admin/usuarios', 'usuarios'],
+        [admin, '/admin/comentarios'],
+        [admin, '/admin/propostas', 'moderacao-propostas'],
+        [admin, '/admin/propostas/selecionar'],
+        [admin, '/admin/interesses'],
+        [admin, '/perfil'],
+      ])
+      await student.goto(`${origin}/estudante${path}`)
+      await student.getByRole('button', { name: 'Abrir revisão' }).click()
+      await student.waitForURL('**/editar')
+      await auditRoutes(
+        origin,
+        [[student, `/estudante${path}/editar`, 'editor-projeto']],
+        'auditoria-editor',
+      )
+    }
   },
 )

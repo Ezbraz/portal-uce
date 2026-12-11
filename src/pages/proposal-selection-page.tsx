@@ -21,6 +21,9 @@ import { listProposals } from '@/features/proposals/proposals'
 import { useAuth } from '@/hooks/use-auth'
 import { getSupabaseClient } from '@/services/supabase'
 
+const loadSelectionProjects = (signal: AbortSignal) =>
+  listWorkspace(signal, { professorNames: false })
+
 function projectName(row: Awaited<ReturnType<typeof listWorkspace>>[number]) {
   return (
     row.published?.title?.trim() ||
@@ -35,7 +38,7 @@ export function ProposalSelectionPage() {
   const [projectId, setProjectId] = useState('')
   const [selection, setSelection] = useState<{ id: string; title: string }>()
   const action = useWorkflowAction()
-  const projects = useCatalogQuery(listWorkspace)
+  const projects = useCatalogQuery(loadSelectionProjects)
   const load = useCallback(
     (signal: AbortSignal) =>
       listProposals(

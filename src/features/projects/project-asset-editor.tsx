@@ -232,14 +232,17 @@ export function ProjectAssetEditor({
       <form
         onSubmit={submitFile}
         noValidate
-        className="grid gap-3 rounded-lg border p-4"
+        className="grid min-w-0 grid-cols-1 gap-3 rounded-lg border p-4"
       >
-        <fieldset className="grid gap-3" disabled={Boolean(busy || disabled)}>
+        <fieldset
+          className="grid min-w-0 grid-cols-1 gap-3"
+          disabled={Boolean(busy || disabled)}
+        >
           <legend className="mb-2 font-semibold text-primary">
             {replacement ? 'Substituir arquivo' : 'Adicionar arquivo'}
           </legend>
           <div
-            className="grid gap-2 rounded-lg border border-dashed p-3"
+            className="grid min-w-0 grid-cols-1 gap-2 rounded-lg border border-dashed p-3"
             onDragOver={(event) => event.preventDefault()}
             onDrop={(event) => {
               event.preventDefault()
@@ -256,7 +259,7 @@ export function ProjectAssetEditor({
                   ref={fileInput}
                   type="file"
                   accept=".jpg,.jpeg,.png,.webp,.pdf"
-                  className="max-w-full text-sm file:mr-2 file:rounded-md file:border file:px-2 file:py-1"
+                  className="w-full min-w-0 text-sm file:mr-2 file:rounded-md file:border file:px-2 file:py-1"
                   onChange={(event) => {
                     choose(event.currentTarget.files)
                     event.currentTarget.value = ''

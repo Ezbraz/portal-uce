@@ -6,6 +6,7 @@ import { Link, useNavigate } from 'react-router'
 import { FormField } from '@/components/form-field'
 import { Button } from '@/components/ui/button'
 import { AuthInput, FormMessage } from '@/features/auth/auth-input'
+import { useConfirmation } from '@/hooks/use-confirmation'
 import { draftSchema, type Draft } from './workflow-schemas'
 import { ProjectAssetEditor } from './project-asset-editor'
 import { saveProjectWork, type Version, type Workspace } from './workspace'
@@ -55,6 +56,7 @@ export function ProjectEditor({
   const [materialsBusy, setMaterialsBusy] = useState(false)
   const navigate = useNavigate()
   const { busy, error, run } = useWorkflowAction()
+  const confirmation = useConfirmation()
   const {
     register,
     handleSubmit,
@@ -95,9 +97,12 @@ export function ProjectEditor({
           return
         }
         if (
-          !window.confirm(
-            'Enviar esta versão para avaliação? A edição ficará bloqueada até a decisão.',
-          )
+          !(await confirmation.confirm({
+            title: 'Enviar versão para avaliação',
+            description:
+              'O orientador receberá o conteúdo e os materiais. Você poderá editar novamente se forem solicitados ajustes.',
+            action: 'Confirmar envio',
+          }))
         )
           return
       }
@@ -242,6 +247,7 @@ export function ProjectEditor({
         disabled={busy}
         onBusyChange={setMaterialsBusy}
       />
+      {confirmation.dialog}
       <Link
         to={`/estudante/projetos/${project.id}`}
         className="w-fit font-semibold text-secondary underline"

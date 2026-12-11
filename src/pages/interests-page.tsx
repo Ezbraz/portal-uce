@@ -129,6 +129,7 @@ function InterestsList({ area, profile }: { area: string; profile?: string }) {
           </Choice>
           <AuthInput
             label="De (UTC)"
+            required={false}
             type="date"
             min="0001-01-01"
             max="9999-12-31"
@@ -142,6 +143,7 @@ function InterestsList({ area, profile }: { area: string; profile?: string }) {
           />
           <AuthInput
             label="Até (UTC)"
+            required={false}
             type="date"
             min="0001-01-01"
             max="9999-12-31"

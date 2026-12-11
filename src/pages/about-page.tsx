@@ -24,15 +24,20 @@ export function AboutPage() {
           Extensão e comunidade
         </h2>
         <p className="mt-3 leading-relaxed text-muted-foreground">
-          A extensão aproxima a universidade da comunidade. No portal,
-          visitantes podem conhecer projetos e explorar sugestões de temas e
-          solicitações de projetos ou serviços no mural de propostas.
+          No catálogo, qualquer pessoa pode consultar projetos publicados e seus
+          materiais. O mural recebe sugestões de temas e solicitações de
+          projetos ou serviços. As propostas são revisadas antes da publicação.
         </p>
-        <Button asChild className="mt-6 h-11 gap-2 px-4">
-          <Link to="/projetos">
-            Explorar projetos <ArrowRight aria-hidden="true" />
-          </Link>
-        </Button>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Button asChild className="h-11 gap-2 px-4">
+            <Link to="/projetos">
+              Explorar projetos <ArrowRight aria-hidden="true" />
+            </Link>
+          </Button>
+          <Button asChild variant="outline" className="h-11">
+            <Link to="/propostas">Consultar o mural</Link>
+          </Button>
+        </div>
       </section>
     </PageContainer>
   )

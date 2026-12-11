@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { Outlet, useLocation, useMatches } from 'react-router'
+import { Outlet, useLocation, useMatches, useNavigation } from 'react-router'
 import { ErrorState, LoadingState } from '@/components/content-states'
 import { PageContainer } from '@/components/page-container'
 
@@ -7,6 +7,7 @@ export function RootLayout() {
   const { pathname } = useLocation()
   const previousPath = useRef(pathname)
   const matches = useMatches()
+  const { state: navigation } = useNavigation()
   const title = (matches.at(-1)?.handle as { title?: string } | undefined)
     ?.title
 
@@ -53,6 +54,9 @@ export function RootLayout() {
       >
         Ir para o conteúdo
       </a>
+      <span role="status" className="sr-only">
+        {navigation === 'loading' ? 'Carregando página…' : ''}
+      </span>
       <Outlet />
     </>
   )
@@ -60,7 +64,7 @@ export function RootLayout() {
 
 export function RouteLoading() {
   return (
-    <main>
+    <main id="conteudo" tabIndex={-1}>
       <LoadingState />
     </main>
   )
@@ -68,7 +72,7 @@ export function RouteLoading() {
 
 export function RouteError() {
   return (
-    <main>
+    <main id="conteudo" tabIndex={-1}>
       <PageContainer className="py-12">
         <ErrorState
           title="Não foi possível abrir esta página"

@@ -10,7 +10,7 @@ export function Breadcrumbs({ items }: { items: readonly Breadcrumb[] }) {
         {items.map(({ label, to }, index) => (
           <li
             key={label}
-            className="flex min-w-0 items-center gap-2 break-words"
+            className="flex min-w-0 items-center gap-2 wrap-anywhere"
           >
             {index > 0 && (
               <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />

@@ -70,3 +70,5 @@ A etapa 07 revoga a execução direta de `save_project_version`, `save_project_d
 As views `proposal_interest_details` e `project_proposal_details` usam RLS das tabelas de origem por meio de `security_invoker`. A view `published_proposal_projects` é legível por visitantes e limita os dados aos IDs dos vínculos entre propostas aprovadas e projetos publicados. [Interesse, seleção e desenvolvimento](./INTERESTS_AND_SELECTION.md)
 
 A migration 12 limita `add_project_asset` a links HTTPS e reserva `prepare_material_upload` e `complete_material_upload` à Edge Function autenticada. O banco revalida a edição, a versão e o proprietário da operação. As políticas de download e o bloqueio de gravação direta no Storage continuam vigentes. [Materiais](./MATERIALS.md)
+
+A migration 13 limita `project_people` à referência de professores aprovados. A RPC `search_project_students` retorna somente UUID e nome de até 12 estudantes aprovados ainda sem vínculo, por prefixo de pelo menos três caracteres. A consulta exige um projeto existente sob responsabilidade do professor ou acesso administrativo, com equipe fora da avaliação. [Fluxo de projetos](./PROJECT_WORKFLOW.md)

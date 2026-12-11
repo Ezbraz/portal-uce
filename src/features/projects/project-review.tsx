@@ -1,14 +1,20 @@
 ﻿import { useWorkflowAction } from './use-workflow-action'
-import { useState, type FormEvent } from 'react'
+import { useCallback, useState } from 'react'
 import { FormField } from '@/components/form-field'
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from '@/components/content-states'
+import { SearchInput } from '@/components/search-input'
 import { Button } from '@/components/ui/button'
-import { AuthInput } from '@/features/auth/auth-input'
-import { catalogId } from './catalog'
+import { useConfirmation } from '@/hooks/use-confirmation'
 import { useCatalogQuery } from './use-catalog-query'
 import {
   assignProfessor,
   listProfessors,
   reviewVersion,
+  searchProjectStudents,
   setProjectMember,
   type Workspace,
 } from './workspace'
@@ -21,21 +27,32 @@ export function ReviewPanel({ workspace, onChange }: Controls) {
   const [notes, setNotes] = useState('')
   const [validation, setValidation] = useState('')
   const action = useWorkflowAction()
+  const confirmation = useConfirmation()
   if (version?.status !== 'in_review' || !version.review_token) return null
   const token = version.review_token
   const versionId = version.id
-  function decision(approve: boolean) {
+  async function decision(approve: boolean) {
     setValidation('')
     if (!approve && !notes.trim()) {
       setValidation('Informe a justificativa dos ajustes solicitados.')
       return
     }
     if (
-      !window.confirm(
+      !(await confirmation.confirm(
         approve
-          ? 'Aprovar e publicar esta versão no catálogo público?'
-          : 'Enviar o parecer e devolver a versão aos estudantes?',
-      )
+          ? {
+              title: 'Publicar versão',
+              description:
+                'A versão enviada e seus materiais substituirão a publicação atual no catálogo.',
+              action: 'Confirmar publicação',
+            }
+          : {
+              title: 'Devolver versão para ajustes',
+              description:
+                'Os estudantes receberão o parecer e poderão editar e reenviar a versão.',
+              action: 'Enviar parecer',
+            },
+      ))
     )
       return
     void action.run(async () => {
@@ -68,6 +85,9 @@ export function ReviewPanel({ workspace, onChange }: Controls) {
           />
         )}
       </FormField>
+      <p className="text-sm text-muted-foreground">
+        A justificativa é obrigatória ao solicitar ajustes.
+      </p>
       <div className="flex flex-wrap gap-3">
         <Button
           type="button"
@@ -88,6 +108,7 @@ export function ReviewPanel({ workspace, onChange }: Controls) {
         </Button>
       </div>
       <WorkflowError error={action.error} />
+      {confirmation.dialog}
     </WorkspaceSection>
   )
 }
@@ -97,9 +118,6 @@ export function TeamPanel({
   onChange,
   canManage = false,
 }: Controls & { canManage?: boolean }) {
-  const [id, setId] = useState('')
-  const [canEdit, setCanEdit] = useState(false)
-  const [validation, setValidation] = useState('')
   const action = useWorkflowAction()
   const locked = workspace.working?.status === 'in_review'
   const students = workspace.team.filter(({ role }) => role === 'student')
@@ -118,16 +136,6 @@ export function TeamPanel({
       })
       onChange(remove ? 'Participante removido.' : 'Equipe atualizada.')
     })
-  }
-  function add(event: FormEvent) {
-    event.preventDefault()
-    setValidation('')
-    const memberId = catalogId(id.trim())
-    if (!memberId) {
-      setValidation('Informe o identificador UUID de um estudante aprovado.')
-      return
-    }
-    change(memberId, canEdit)
   }
   return (
     <WorkspaceSection title="Equipe">
@@ -175,36 +183,132 @@ export function TeamPanel({
             A equipe fica bloqueada durante a avaliação.
           </p>
         ) : (
-          <form noValidate className="grid gap-3" onSubmit={add}>
-            <AuthInput
-              label="Identificador do estudante"
-              description="Use o UUID que a administração fornece após confirmar a conta."
-              value={id}
-              onChange={(event) => setId(event.target.value)}
-              error={validation}
-              disabled={action.busy}
-            />
-            <label className="flex items-center gap-2 text-sm">
+          <StudentSelector
+            project={workspace.project.id}
+            busy={action.busy}
+            onAdd={change}
+          />
+        ))}
+      <WorkflowError error={action.error} />
+    </WorkspaceSection>
+  )
+}
+
+function StudentSelector({
+  project,
+  busy,
+  onAdd,
+}: {
+  project: string
+  busy: boolean
+  onAdd: (id: string, canEdit: boolean) => void
+}) {
+  const [query, setQuery] = useState('')
+  const [term, setTerm] = useState('')
+  const [member, setMember] = useState('')
+  const [canEdit, setCanEdit] = useState(false)
+  const load = useCallback(
+    (signal: AbortSignal) => searchProjectStudents(project, term, signal),
+    [project, term],
+  )
+  const { result, retry } = useCatalogQuery(load)
+  const candidates = result.status === 'ready' ? result.data : []
+  const selected = candidates.some(({ profile_id }) => profile_id === member)
+  return (
+    <div className="grid gap-3 border-t pt-4">
+      <h3 className="font-semibold text-primary">Vincular estudante</h3>
+      <p className="text-sm text-muted-foreground">
+        Digite pelo menos três caracteres do início do nome. A busca mostra
+        estudantes aprovados que ainda não integram a equipe.
+      </p>
+      <form
+        role="search"
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (query.trim().length < 3) return
+          setMember('')
+          setTerm(query.trim())
+        }}
+      >
+        <div className="min-w-0 flex-1">
+          <SearchInput
+            label="Nome do estudante"
+            value={query}
+            onChange={(value) => setQuery(value.slice(0, 100))}
+          />
+        </div>
+        <Button
+          type="submit"
+          variant="outline"
+          className="h-11"
+          disabled={busy || query.trim().length < 3}
+        >
+          Buscar estudante
+        </Button>
+      </form>
+      {term &&
+        (result.status === 'loading' ? (
+          <LoadingState label="Buscando estudantes…" />
+        ) : result.status === 'error' ? (
+          <ErrorState
+            title="Busca indisponível"
+            description="Tente buscar estudantes novamente."
+            onRetry={retry}
+          />
+        ) : !candidates.length ? (
+          <EmptyState
+            title="Nenhum estudante encontrado"
+            description="Confira o início do nome ou tente um termo diferente."
+          />
+        ) : (
+          <form
+            className="grid gap-3"
+            onSubmit={(event) => {
+              event.preventDefault()
+              if (selected && !busy) onAdd(member, canEdit)
+            }}
+          >
+            <Choice
+              label="Estudante encontrado"
+              value={member}
+              onChange={(event) => setMember(event.target.value)}
+              disabled={busy}
+            >
+              <option value="">Selecione um estudante</option>
+              {candidates.map(({ profile_id, display_name }) => (
+                <option key={profile_id} value={profile_id}>
+                  {display_name}
+                  {candidates.some(
+                    (other) =>
+                      other.profile_id !== profile_id &&
+                      other.display_name === display_name,
+                  )
+                    ? ` · ${profile_id.slice(-8)}`
+                    : ''}
+                </option>
+              ))}
+            </Choice>
+            <label className="flex min-h-11 items-center gap-3 text-sm">
               <input
                 type="checkbox"
                 checked={canEdit}
                 onChange={(event) => setCanEdit(event.target.checked)}
-                disabled={action.busy}
+                disabled={busy}
               />{' '}
               Permitir edição
             </label>
             <Button
               type="submit"
               variant="outline"
-              disabled={action.busy}
               className="h-11 w-fit"
+              disabled={!selected || busy}
             >
               Vincular estudante
             </Button>
           </form>
         ))}
-      <WorkflowError error={action.error} />
-    </WorkspaceSection>
+    </div>
   )
 }
 

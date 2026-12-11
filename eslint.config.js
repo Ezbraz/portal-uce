@@ -39,5 +39,9 @@ export default defineConfig([
       globals: { document: 'readonly', innerWidth: 'readonly' },
     },
   },
+  {
+    files: ['tests/ui-audit.mjs'],
+    languageOptions: { globals: { document: 'readonly' } },
+  },
   prettier,
 ])

@@ -1,8 +1,14 @@
 ﻿import { useWorkflowAction } from '@/features/projects/use-workflow-action'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useCallback, useState } from 'react'
+import { lazy, Suspense, useCallback, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router'
 import { Breadcrumbs } from '@/components/breadcrumbs'
 import {
   EmptyState,
@@ -13,7 +19,6 @@ import { PageHeader } from '@/components/page-header'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import { roleArea } from '@/features/auth/account-routes'
-import { ProjectEditor } from '@/features/projects/project-editor'
 import {
   ProfessorAssignment,
   ReviewPanel,
@@ -41,6 +46,10 @@ import { useAuth } from '@/hooks/use-auth'
 import { ProjectProposals } from '@/features/proposals/project-proposals'
 import { ProjectMaterials } from '@/features/projects/project-materials'
 
+const ProjectEditor = lazy(async () => ({
+  default: (await import('@/features/projects/project-editor')).ProjectEditor,
+}))
+
 export function WorkspaceProjectsPage() {
   const { state } = useAuth()
   const { pathname } = useLocation()
@@ -50,11 +59,21 @@ export function WorkspaceProjectsPage() {
       ? state.profile.id
       : undefined
   const load = useCallback(
-    (signal: AbortSignal) => listWorkspace(signal, studentId),
+    (signal: AbortSignal) => listWorkspace(signal, { studentId }),
     [studentId],
   )
   const { result, retry } = useCatalogQuery(load)
-  const [filter, setFilter] = useState('')
+  const [params, setParams] = useSearchParams()
+  const rawFilter = params.get('situacao') ?? ''
+  const filter = [
+    'draft',
+    'in_review',
+    'changes_requested',
+    'approved',
+    'revision',
+  ].includes(rawFilter)
+    ? rawFilter
+    : ''
   if (state.status !== 'ready') return null
   const area = roleArea[state.profile.role]
   const rows =
@@ -71,7 +90,13 @@ export function WorkspaceProjectsPage() {
           )
         })
       : []
-  const title = reviewQueue ? 'Avaliações' : 'Projetos'
+  const title = reviewQueue
+    ? 'Avaliações pendentes'
+    : area === 'estudante'
+      ? 'Meus projetos'
+      : area === 'professor'
+        ? 'Projetos sob responsabilidade'
+        : 'Projetos'
   return (
     <>
       <Breadcrumbs
@@ -98,7 +123,12 @@ export function WorkspaceProjectsPage() {
             <Choice
               label="Situação"
               value={filter}
-              onChange={(event) => setFilter(event.target.value)}
+              onChange={(event) =>
+                setParams(
+                  event.target.value ? { situacao: event.target.value } : {},
+                  { preventScrollReset: true },
+                )
+              }
             >
               <option value="">Todas</option>
               <option value="draft">Rascunho</option>
@@ -123,7 +153,22 @@ export function WorkspaceProjectsPage() {
             description={
               reviewQueue
                 ? 'Nenhuma versão aguarda sua avaliação.'
-                : 'Verifique a situação selecionada ou volte mais tarde.'
+                : filter
+                  ? 'Nenhum dos seus projetos corresponde a esta situação.'
+                  : 'Ainda não há projetos disponíveis para sua conta.'
+            }
+            action={
+              filter ? (
+                <Button variant="outline" onClick={() => setParams({})}>
+                  Limpar filtro
+                </Button>
+              ) : reviewQueue ? (
+                <Button asChild variant="outline">
+                  <Link to="/professor/projetos">
+                    Ver projetos sob responsabilidade
+                  </Link>
+                </Button>
+              ) : undefined
             }
           />
         ) : (
@@ -231,6 +276,7 @@ export function NewProjectPage() {
               <fieldset disabled={action.busy} className="grid gap-4">
                 <Choice
                   label="Disciplina"
+                  required
                   error={errors.discipline?.message}
                   {...register('discipline')}
                 >
@@ -243,6 +289,7 @@ export function NewProjectPage() {
                 </Choice>
                 <Choice
                   label="Período letivo"
+                  required
                   error={errors.term?.message}
                   {...register('term')}
                 >
@@ -255,6 +302,7 @@ export function NewProjectPage() {
                 </Choice>
                 <Choice
                   label="Professor orientador"
+                  required
                   error={errors.professor?.message}
                   {...register('professor')}
                 >
@@ -379,11 +427,13 @@ function ProjectWorkspace({
         )}
         {editing ? (
           canEdit && editable ? (
-            <ProjectEditor
-              key={working.id}
-              workspace={workspace}
-              version={working}
-            />
+            <Suspense fallback={<LoadingState label="Carregando editor…" />}>
+              <ProjectEditor
+                key={working.id}
+                workspace={workspace}
+                version={working}
+              />
+            </Suspense>
           ) : (
             <EmptyState
               title="Edição indisponível"

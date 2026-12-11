@@ -15,13 +15,18 @@ export function AuthInput({
   error?: string
 }) {
   return (
-    <FormField label={label} description={description} error={error}>
+    <FormField
+      label={label}
+      description={description}
+      error={error}
+      required={required}
+    >
       {(fieldProps) => (
         <Input
           {...props}
           {...fieldProps}
           required={required}
-          className="h-11 bg-card focus-visible:ring-ring"
+          className="h-11 min-w-0 bg-card focus-visible:ring-ring"
         />
       )}
     </FormField>

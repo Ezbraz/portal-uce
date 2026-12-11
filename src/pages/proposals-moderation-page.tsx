@@ -103,6 +103,7 @@ export function ProposalsModerationPage() {
         </Choice>
         <AuthInput
           label="Data de envio (UTC)"
+          required={false}
           type="date"
           value={date}
           min="0001-01-01"

@@ -43,6 +43,8 @@ A homologação dos RF-033 a RF-039 na stack completa permanece pendente. [Inter
 
 Consulte [MATERIALS.md](./MATERIALS.md) para o limite de 5 MB, as restrições de visualização e o roteiro de homologação do RF-016.
 
+A etapa 11 refinou os painéis, navegação e formulários dos módulos já implementados. A auditoria com axe-core e Chromium complementa os testes de fluxo, mantendo pendente a homologação integrada. [Revisão visual e acessibilidade](./UI_UX_REVIEW.md)
+
 Consulte [CATALOG.md](./CATALOG.md) para as consultas e a homologação da etapa 05.
 
 Consulte [PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md) para a homologação dos RF-007 a RF-017.

@@ -11,6 +11,7 @@ type FormFieldProps = {
   label: string
   description?: string
   error?: string
+  required?: boolean
   children: (props: FieldControlProps) => ReactNode
 }
 
@@ -18,6 +19,7 @@ export function FormField({
   label,
   description,
   error,
+  required,
   children,
 }: FormFieldProps) {
   const id = useId()
@@ -28,9 +30,16 @@ export function FormField({
 
   return (
     <div className="grid gap-2">
-      <Label htmlFor={id} className="font-semibold text-primary">
-        {label}
-      </Label>
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <Label htmlFor={id} className="font-semibold text-primary">
+          {label}
+        </Label>
+        {required && (
+          <span aria-hidden="true" className="text-xs text-muted-foreground">
+            Obrigatório
+          </span>
+        )}
+      </div>
       {children({
         id,
         'aria-describedby': describedBy,
@@ -42,7 +51,7 @@ export function FormField({
         </p>
       )}
       {error && (
-        <p id={errorId} className="text-sm text-destructive">
+        <p id={errorId} role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}

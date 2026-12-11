@@ -1235,6 +1235,13 @@ export type Database = {
         }
         Returns: string
       }
+      search_project_students: {
+        Args: { search_name: string; target_project_id: string }
+        Returns: {
+          display_name: string
+          profile_id: string
+        }[]
+      }
       select_proposal: {
         Args: { target_project_id: string; target_proposal_id: string }
         Returns: undefined
