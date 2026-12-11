@@ -32,3 +32,7 @@ content_path = "./supabase/templates/recovery.html"
 [auth.email.template.invite]
 subject = "Convite para o Portal UCE"
 content_path = "./supabase/templates/invite.html"
+
+[functions.receive-comment]
+verify_jwt = false
+entrypoint = "./functions/receive-comment/index.mjs"

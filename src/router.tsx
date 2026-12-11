@@ -6,6 +6,7 @@ import { PublicLayout } from '@/layouts/public-layout'
 import { RootLayout, RouteError, RouteLoading } from '@/layouts/root-layout'
 import { AboutPage } from '@/pages/about-page'
 import { AcademicTermsPage } from '@/pages/academic-terms-page'
+import { CommentsModerationPage } from '@/pages/comments-moderation-page'
 import {
   NewProjectPage,
   WorkspaceProjectPage,
@@ -149,6 +150,11 @@ export const router = createBrowserRouter([
         element: <ProtectedArea role="professor" />,
         children: [
           {
+            path: 'professor/comentarios',
+            Component: CommentsModerationPage,
+            handle: { title: 'Comentários' },
+          },
+          {
             path: 'professor/projetos',
             Component: WorkspaceProjectsPage,
             handle: { title: 'Projetos orientados' },
@@ -173,6 +179,11 @@ export const router = createBrowserRouter([
       {
         element: <ProtectedArea role="admin" />,
         children: [
+          {
+            path: 'admin/comentarios',
+            Component: CommentsModerationPage,
+            handle: { title: 'Comentários' },
+          },
           {
             path: 'admin/projetos',
             Component: WorkspaceProjectsPage,

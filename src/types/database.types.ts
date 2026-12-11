@@ -936,6 +936,14 @@ export type Database = {
         }
         Returns: string
       }
+      ingest_public_comment: {
+        Args: {
+          comment_text: string
+          target_project_id: string
+          visitor_name: string
+        }
+        Returns: string
+      }
       moderate_comment: {
         Args: { approve: boolean; target_comment_id: string }
         Returns: undefined

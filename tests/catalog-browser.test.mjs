@@ -60,6 +60,9 @@ test(
           return send([newerTerm, olderTerm])
         case '/rest/v1/published_project_professors':
           return send([professor, otherProfessor])
+        case '/rest/v1/published_project_comments':
+          response.setHeader('Content-Range', '*/0')
+          return send([])
         case '/rest/v1/published_project_assets':
           return send([
             {

@@ -1,6 +1,6 @@
 ﻿# Rastreabilidade de requisitos
 
-O ART_01 organiza os requisitos nos intervalos abaixo. A rastreabilidade fica no nível de módulos até o recebimento da especificação individual completa.
+O ART_01 organiza os requisitos nos intervalos abaixo. A rastreabilidade usa a numeração individual fornecida pelo solicitante e mantém os demais requisitos agrupados por módulo.
 
 | Intervalo oficial               | Módulo                           | Base existente e pendências                                                                                                                                                                              |
 | ------------------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -13,13 +13,18 @@ O ART_01 organiza os requisitos nos intervalos abaixo. A rastreabilidade fica no
 | RF-016                          | Materiais                        | Parcial. Links HTTPS e associações implementados. Upload mediado de imagens e documentos previsto na etapa 10.                                                                                           |
 | RF-017                          | Situação                         | Painéis mostram rascunho, avaliação, ajustes, publicação e atualização pendente.                                                                                                                         |
 | RF-018 a RF-023                 | Contas e permissões              | Cadastro de estudantes, confirmação, login, recuperação, áreas protegidas e gestão administrativa implementados. O convite privilegiado continua manual e a homologação na stack completa está pendente. |
-| RF-024 a RF-027                 | Comentários                      | Ingresso mediado por servidor, moderação e projeção pública. O gateway antiabuso e a interface ainda precisam ser implementados.                                                                         |
+| RF-024                          | Envio de comentários             | Formulário público com nome e texto em projetos publicados e ingresso mediado pela Edge Function.                                                                                                        |
+| RF-025                          | Estado inicial do comentário     | O banco registra cada envio aceito como pendente.                                                                                                                                                        |
+| RF-026                          | Moderação de comentários         | Professor responsável e administrador aprovam ou rejeitam pela RPC autorizada.                                                                                                                           |
+| RF-027                          | Consulta de comentários          | Listagem pública paginada consulta somente a projeção de comentários aprovados.                                                                                                                          |
 | RF-028 a RF-032                 | Mural de propostas               | Dois tipos de proposta, moderação, projeção pública e contatos privados. O gateway antiabuso e o mural ainda precisam ser implementados.                                                                 |
 | RF-033 a RF-039                 | Interesse e seleção de propostas | Registro de interesse sem duplicatas, consulta autorizada, seleção, vínculo com projeto e etapas de desenvolvimento. Os fluxos de interface ainda precisam ser implementados.                            |
 
 Consulte o [modelo de dados](./DATABASE.md) e a [matriz de permissões](./PERMISSIONS.md) para conhecer a cobertura técnica atual.
 
 O RF-020 permanece parcial quanto à criação de professores e administradores. A promoção usa a RPC autorizada depois do convite pelo Dashboard e da verificação da identidade. [Procedimento de autenticação e convite](./AUTHENTICATION.md)
+
+A homologação do RF-024 ao RF-027 na stack completa e as medidas complementares para abertura pública continuam pendentes. [Comentários e moderação](./COMMENTS.md)
 
 Consulte [CATALOG.md](./CATALOG.md) para as consultas e a homologação da etapa 05.
 

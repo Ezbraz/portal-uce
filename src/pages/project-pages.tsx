@@ -13,6 +13,7 @@ import { ProjectCard } from '@/components/project-card'
 import { SearchInput } from '@/components/search-input'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
+import { PublicComments } from '@/features/comments/public-comments'
 import {
   catalogFilters,
   catalogId,
@@ -389,18 +390,7 @@ function ProjectContent({
         </section>
       ))}
       <ProjectMaterials assets={assets} />
-      <section
-        aria-labelledby="comentarios"
-        className="grid gap-2 border-t pt-5"
-      >
-        <h2 id="comentarios" className="text-xl font-semibold text-primary">
-          Comentários
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          A participação por comentários será disponibilizada em uma próxima
-          etapa.
-        </p>
-      </section>
+      {project.id && <PublicComments key={project.id} projectId={project.id} />}
     </article>
   )
 }

@@ -17,14 +17,16 @@ export const privateAreas = {
     links: [
       { to: '/professor/projetos', label: 'Projetos orientados' },
       { to: '/professor/avaliacoes', label: 'Avaliações' },
+      { to: '/professor/comentarios', label: 'Comentários' },
     ],
   },
   admin: {
     title: 'Administração',
-    sections: ['Moderação'],
+    sections: ['Moderação de propostas'],
     links: [
       { to: '/admin/projetos', label: 'Projetos' },
       { to: '/admin/periodos', label: 'Períodos letivos' },
+      { to: '/admin/comentarios', label: 'Comentários' },
     ],
   },
 } as const

@@ -8,7 +8,7 @@
 | 04    | Autenticação e usuários           | Implementada. Homologação na stack completa e automação de convites privilegiados pendentes.                                                |
 | 05    | Catálogo público                  | Implementado. Aplicação da migration 07 e homologação HTTP na stack completa pendentes.                                                     |
 | 06    | Cadastro e publicação de projetos | Implementada. Migration 08 e homologação Supabase completa pendentes.                                                                       |
-| 07    | Comentários                       | Pendente.                                                                                                                                   |
+| 07    | Comentários                       | Implementada. Migration 09, publicação da Edge Function e homologação na stack completa pendentes.                                          |
 | 08    | Mural de propostas                | Pendente.                                                                                                                                   |
 | 09    | Interesse e seleção               | Pendente.                                                                                                                                   |
 | 10    | Imagens e documentos              | Pendente.                                                                                                                                   |
@@ -46,3 +46,9 @@ Na etapa 06, o solicitante adiou o SMTP personalizado para a etapa 13. A homolog
 
 - As oito migrations e 73 verificações SQL passaram em PostgreSQL embarcado. A cobertura inclui autorização, parecer, reenvio, preservação da publicação, rollback do envio inválido, rejeição de gravação desatualizada e gestão de períodos.
 - As três suítes Chromium passaram com APIs simuladas em loopback. Elas cobrem autenticação, catálogo e fluxo completo de projetos. A homologação com Auth, PostgREST e Storage reais continua pendente.
+
+## Validação da etapa 07
+
+- As nove migrations e 85 verificações SQL passaram em PostgreSQL 17.5 embarcado via PGlite, com Auth e Storage simulados. A suíte verificou ingresso restrito, estado pendente, aprovação, rejeição, cotas persistentes e recusa das três RPCs diretas de projetos.
+- Passaram três testes do handler com requisições HTTP simuladas e três suítes em Chromium com API simulada em loopback. O navegador exercitou envio público, falha e nova tentativa, aprovação pelo responsável, rejeição administrativa e renderização de marcação como texto, junto das regressões de autenticação, catálogo e publicação.
+- A publicação da função, a homologação HTTP da stack Supabase e os testes reais de concorrência e carga continuam pendentes. [Comentários e moderação](./COMMENTS.md)

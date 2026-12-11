@@ -15,8 +15,8 @@ Os painéis usam o cliente Supabase autenticado e as regras RLS existentes. A le
 1. O estudante seleciona disciplina, período e orientador aprovado. `create_project` registra o criador na equipe e abre o primeiro rascunho. Disciplina e período ficam fixos no projeto, e a administração pode reatribuir o orientador.
 2. O formulário aceita rascunhos incompletos. O envio exige título, descrição, objetivos, vínculos acadêmicos, orientador aprovado e pelo menos um estudante aprovado. O formulário antecipa as verificações, e o banco decide a operação.
 3. `save_project_work` bloqueia a versão em trabalho, compara `updated_at` e executa `save_project_version` e `save_project_details` na mesma transação. Ao enviar, chama `submit_project_version` na mesma transação. Se alguma etapa falhar, o estado anterior é preservado. Quando o retorno de uma operação é incerto, consulte o projeto atualizado antes de repetir.
-4. O professor responsável ou a administração pode solicitar ajustes com justificativa ou aprovar. A interface pede confirmação, e `review_project_version` verifica o `review_token` da submissão atual. Um reenvio tem token novo.
-5. A aprovação troca o ponteiro público e captura os nomes da equipe. `open_project_revision` abre uma cópia editável do conteúdo e dos materiais da publicação. A versão pública permanece disponível até a aprovação da atualização.
+
+A migration 09 reserva as três funções legadas para uso interno. Os clientes da API salvam e submetem por `save_project_work`. 4. O professor responsável ou a administração pode solicitar ajustes com justificativa ou aprovar. A interface pede confirmação, e `review_project_version` verifica o `review_token` da submissão atual. Um reenvio tem token novo. 5. A aprovação troca o ponteiro público e captura os nomes da equipe. `open_project_revision` abre uma cópia editável do conteúdo e dos materiais da publicação. A versão pública permanece disponível até a aprovação da atualização.
 
 ## Equipe, materiais e períodos
 

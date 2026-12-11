@@ -40,6 +40,8 @@ test(
     let failed = false
     let counter = 20
     const assets = []
+    const comments = []
+    let failCommentRequest = false
     const requests = []
     const api = createServer(async (request, response) => {
       const { pathname, searchParams } = new URL(
@@ -98,8 +100,39 @@ test(
       const denied = () =>
         send({ code: '42501', message: 'Denied by fixture' }, 403)
       const resource = pathname.split('/').at(-1)
+      const sendComments = (items) => {
+        response.setHeader('Access-Control-Expose-Headers', 'Content-Range')
+        response.setHeader(
+          'Content-Range',
+          items.length ? `0-${items.length - 1}/${items.length}` : '*/0',
+        )
+        return send(items)
+      }
+      if (pathname === '/functions/v1/receive-comment') {
+        if (failCommentRequest) return send({ message: 'Unavailable' }, 503)
+        if (!published || body.projectId !== project.id)
+          return send({ message: 'Unavailable' }, 404)
+        comments.push({
+          id: String(comments.length + 1),
+          project_id: project.id,
+          author_name: body.name,
+          body: body.comment,
+          created_at: '2026-12-11T12:00:00Z',
+          moderation_status: 'pending',
+        })
+        return send({ code: 'accepted' }, 202)
+      }
       if (pathname.includes('/rpc/')) {
         requests.push([resource, body])
+        if (resource === 'moderate_comment') {
+          const comment = comments.find(
+            ({ id }) => id === body.target_comment_id,
+          )
+          if (!canReview || !comment || comment.moderation_status !== 'pending')
+            return denied()
+          comment.moderation_status = body.approve ? 'approved' : 'rejected'
+          return send(null)
+        }
         if (resource === 'read_project_team')
           return send(
             canRead
@@ -284,6 +317,21 @@ test(
                 searchParams.get('version_id') === `eq.${version_id}`,
             ),
           )
+        case 'published_project_comments':
+          return sendComments(
+            comments.filter((entry) => entry.moderation_status === 'approved'),
+          )
+        case 'comments': {
+          const status = searchParams.get('moderation_status')
+          return sendComments(
+            canReview
+              ? comments.filter(
+                  (entry) =>
+                    !status || `eq.${entry.moderation_status}` === status,
+                )
+              : [],
+          )
+        }
         case 'published_project_professors':
           return send([])
         default:
@@ -408,6 +456,51 @@ test(
     await teacher.getByText('Versão aprovada e publicada.').waitFor()
     await visitor.goto(`${origin}/projetos`)
     await visitor.getByRole('link', { name: 'Primeira publicação' }).click()
+    await visitor.getByText('Nenhum comentário publicado').waitFor()
+    const author = visitor.getByLabel('Seu nome')
+    const commentInput = visitor.getByRole('textbox', {
+      name: 'Comentário',
+      exact: true,
+    })
+    const sendComment = visitor.getByRole('button', {
+      name: 'Enviar comentário',
+    })
+    await author.fill('Visitante de teste')
+    const literalComment = '<img src=x onerror=alert(1)>'
+    await commentInput.fill(literalComment)
+    failCommentRequest = true
+    await sendComment.click()
+    await visitor
+      .getByRole('alert')
+      .filter({ hasText: /confirmar o envio/i })
+      .waitFor()
+    assert.equal(await commentInput.inputValue(), literalComment)
+    failCommentRequest = false
+    await sendComment.click()
+    await visitor
+      .getByText('Comentário recebido. Ele será analisado antes da publicação.')
+      .waitFor()
+    assert.equal(await commentInput.inputValue(), '')
+    assert.equal(
+      await visitor.getByText(literalComment, { exact: true }).count(),
+      0,
+    )
+    await other.goto(`${origin}/professor/comentarios`)
+    await other.getByText('Nenhum comentário encontrado').waitFor()
+    await teacher.goto(`${origin}/professor/comentarios`)
+    await teacher.getByText(literalComment, { exact: true }).waitFor()
+    await teacher.getByRole('button', { name: 'Aprovar', exact: true }).click()
+    await teacher.getByText('Nenhum comentário encontrado').waitFor()
+    await visitor.reload()
+    await visitor.getByText(literalComment, { exact: true }).waitFor()
+    assert.equal(await visitor.locator('img[src="x"]').count(), 0)
+    await author.fill('Outro visitante')
+    await commentInput.fill('Comentário aguardando decisão administrativa.')
+    await sendComment.click()
+    await visitor
+      .getByText('Comentário recebido. Ele será analisado antes da publicação.')
+      .waitFor()
+    await teacher.goto(`${origin}/professor${path}`)
     await visitor
       .getByRole('heading', { name: 'Primeira publicação' })
       .waitFor()
@@ -432,6 +525,20 @@ test(
       .getByRole('heading', { name: 'Publicação atualizada' })
       .waitFor()
     const admin = await login('admin', 'admin')
+    await admin.goto(`${origin}/admin/comentarios`)
+    await admin
+      .getByText('Comentário aguardando decisão administrativa.')
+      .waitFor()
+    await admin.getByRole('button', { name: 'Rejeitar', exact: true }).click()
+    await admin.getByText('Nenhum comentário encontrado').waitFor()
+    await visitor.reload()
+    await visitor.getByText(literalComment, { exact: true }).waitFor()
+    assert.equal(
+      await visitor
+        .getByText('Comentário aguardando decisão administrativa.')
+        .count(),
+      0,
+    )
     await admin.goto(`${origin}/admin/periodos`)
     const newTerm = admin
       .locator('section')

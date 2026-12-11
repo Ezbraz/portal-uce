@@ -26,6 +26,10 @@ export default defineConfig([
     },
   },
   {
+    files: ['supabase/functions/**/*.mjs'],
+    languageOptions: { globals: { ...globals.node, Deno: 'readonly' } },
+  },
+  {
     files: ['tests/auth-browser.test.mjs'],
     languageOptions: { globals: { localStorage: 'readonly' } },
   },
