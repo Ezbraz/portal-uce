@@ -69,6 +69,15 @@ begin
 end;
 $$;
 
+-- Model the trusted Edge + Storage boundary. The real HTTP path has its own suite.
+create function pg_temp.store_material(version uuid, operation uuid, mime text, byte_count integer)
+returns void language sql security definer set search_path = ''
+as $$
+  insert into storage.objects (bucket_id, name, metadata)
+  values ('uce-project-materials', version::text || '/' || operation::text,
+          jsonb_build_object('mimetype', mime, 'size', byte_count));
+$$;
+
 select set_config('uce.test_student', gen_random_uuid()::text, true),
        set_config('uce.test_other', gen_random_uuid()::text, true),
        set_config('uce.test_professor', gen_random_uuid()::text, true),
@@ -179,13 +188,14 @@ select pg_temp.expect_error(
       new_starts_on => '2026-12-18', new_ends_on => '2026-08-10')$$,
   '23514', 'project completion cannot precede the start date'
 );
-select set_config('uce.test_original_object', pg_temp.fixture('version')::text || '/' || gen_random_uuid()::text, true);
-reset role;
-insert into storage.objects (bucket_id, name, metadata)
-values ('uce-project-materials', current_setting('uce.test_original_object'), '{"mimetype":"application/pdf"}');
+set local role service_role;
+select set_config('uce.test_original_operation', public.prepare_material_upload(
+  pg_temp.fixture('student'), pg_temp.fixture('project'), pg_temp.fixture('version'),
+  'application/pdf', 100, 'Documento inicial')::text, true);
+select set_config('uce.test_original_object', pg_temp.fixture('version')::text || '/' || pg_temp.fixture('original_operation')::text, true);
+select pg_temp.store_material(pg_temp.fixture('version'), pg_temp.fixture('original_operation'), 'application/pdf', 100);
+select public.complete_material_upload(pg_temp.fixture('student'), pg_temp.fixture('original_operation'));
 set local role authenticated;
-select public.add_project_asset(pg_temp.fixture('project'), pg_temp.fixture('version'),
-  'document', 'Documento inicial', null, current_setting('uce.test_original_object'));
 
 select set_config('request.jwt.claim.sub', pg_temp.fixture('other')::text, true);
 select pg_temp.check_that(
@@ -323,19 +333,19 @@ select pg_temp.check_that(
 );
 select pg_temp.test_save_version(pg_temp.fixture('project'), pg_temp.fixture('revision'),
                                    'Segunda versão', 'Descrição ainda privada', 'Objetivos fictícios');
-select set_config('uce.test_object', pg_temp.fixture('revision')::text || '/' || gen_random_uuid()::text, true);
-
-reset role;
-insert into storage.objects (bucket_id, name, metadata)
-values ('uce-project-materials', current_setting('uce.test_object'), '{"mimetype":"application/pdf"}');
-set local role authenticated;
 select pg_temp.expect_error(
   $$select public.add_project_asset(pg_temp.fixture('project'), pg_temp.fixture('revision'),
       'document', 'Caminho antigo', null, current_setting('uce.test_original_object'))$$,
-  '23514', 'asset registration cannot reuse another version path'
+  '42501', 'asset registration cannot reuse another version path'
 );
-select public.add_project_asset(pg_temp.fixture('project'), pg_temp.fixture('revision'),
-                                'document', 'Documento em revisão', null, current_setting('uce.test_object'));
+set local role service_role;
+select set_config('uce.test_operation', public.prepare_material_upload(
+  pg_temp.fixture('student'), pg_temp.fixture('project'), pg_temp.fixture('revision'),
+  'application/pdf', 100, 'Documento em revisão')::text, true);
+select set_config('uce.test_object', pg_temp.fixture('revision')::text || '/' || pg_temp.fixture('operation')::text, true);
+select pg_temp.store_material(pg_temp.fixture('revision'), pg_temp.fixture('operation'), 'application/pdf', 100);
+select public.complete_material_upload(pg_temp.fixture('student'), pg_temp.fixture('operation'));
+set local role authenticated;
 select set_config('request.jwt.claim.sub', pg_temp.fixture('admin')::text, true);
 select public.set_project_member(pg_temp.fixture('project'), pg_temp.fixture('other'), remove_member => true);
 select public.assign_responsible_professor(pg_temp.fixture('project'), pg_temp.fixture('unassigned'));
@@ -818,6 +828,154 @@ set local role anon;
 select pg_temp.check_that(
   not exists (select 1 from public.published_proposal_projects where proposal_id = pg_temp.fixture('stage8_theme')),
   'draft project link stays private even when its proposal is public'
+);
+reset role;
+
+select pg_temp.check_that(
+  (select file_size_limit = 5242880 and not public from storage.buckets where id = 'uce-project-materials'),
+  'material bucket remains private and accepts at most 5242880 bytes'
+);
+set local role authenticated;
+select set_config('request.jwt.claim.sub', pg_temp.fixture('student')::text, true);
+select set_config('uce.test_material_revision', public.open_project_revision(pg_temp.fixture('project'))::text, true);
+select set_config('uce.test_material_replaced', id::text, true) from public.project_assets
+where version_id = pg_temp.fixture('material_revision') and storage_path = current_setting('uce.test_object');
+select pg_temp.expect_error(
+  $$select public.prepare_material_upload(auth.uid(), pg_temp.fixture('project'), pg_temp.fixture('material_revision'),
+    'image/png', 1024, 'Arquivo sem mediação')$$, '42501', 'browser cannot directly prepare verified uploads'
+);
+select pg_temp.expect_error(
+  $$select public.complete_material_upload(auth.uid(), gen_random_uuid())$$,
+  '42501', 'browser cannot directly complete verified uploads'
+);
+set local role service_role;
+select pg_temp.expect_error(
+  $$select public.prepare_material_upload(pg_temp.fixture('pending'), pg_temp.fixture('project'),
+    pg_temp.fixture('material_revision'), 'image/png', 1024, 'Conta pendente')$$,
+  '42501', 'pending account cannot prepare an upload'
+);
+select pg_temp.expect_error(
+  $$select public.prepare_material_upload(pg_temp.fixture('disabled'), pg_temp.fixture('project'),
+    pg_temp.fixture('material_revision'), 'image/png', 1024, 'Conta desativada')$$,
+  '42501', 'disabled account cannot prepare an upload'
+);
+select pg_temp.expect_error(
+  $$select public.prepare_material_upload(pg_temp.fixture('professor'), pg_temp.fixture('project'),
+    pg_temp.fixture('material_revision'), 'image/png', 1024, 'Outro participante')$$,
+  '42501', 'non-editor cannot prepare an upload'
+);
+select pg_temp.expect_error(
+  $$select public.prepare_material_upload(pg_temp.fixture('student'), pg_temp.fixture('project'),
+    pg_temp.fixture('material_revision'), 'image/png', 5242881, 'Acima do limite')$$,
+  '23514', 'database rejects an upload above exactly five MiB'
+);
+select pg_temp.expect_error(
+  $$select public.prepare_material_upload(pg_temp.fixture('student'), pg_temp.fixture('second_project'),
+    pg_temp.fixture('material_revision'), 'image/png', 1024, 'Versão de outro projeto')$$,
+  '23514', 'upload cannot target a version from another project'
+);
+select set_config('uce.test_replace_upload', public.prepare_material_upload(
+  pg_temp.fixture('student'), pg_temp.fixture('project'), pg_temp.fixture('material_revision'),
+  'image/png', 5242880, 'Imagem substituta', pg_temp.fixture('material_replaced'))::text, true);
+select pg_temp.expect_error(
+  $$select public.complete_material_upload(pg_temp.fixture('other'), pg_temp.fixture('replace_upload'))$$,
+  '42501', 'only the verified upload owner can complete the association'
+);
+select pg_temp.expect_error(
+  $$select public.complete_material_upload(pg_temp.fixture('student'), pg_temp.fixture('replace_upload'))$$,
+  '23514', 'association refuses completion until the reserved object exists'
+);
+select pg_temp.store_material(pg_temp.fixture('material_revision'), pg_temp.fixture('replace_upload'), 'image/png', 5242880);
+select set_config('uce.test_replacement_asset', (public.complete_material_upload(
+  pg_temp.fixture('student'), pg_temp.fixture('replace_upload'))).id::text, true);
+reset role;
+select pg_temp.check_that(
+  (select kind = 'image' and storage_path = pg_temp.fixture('material_revision')::text || '/' || pg_temp.fixture('replace_upload')::text
+   from public.project_assets where id = pg_temp.fixture('replacement_asset'))
+  and not exists (select 1 from public.project_assets where id = pg_temp.fixture('material_replaced'))
+  and exists (select 1 from storage.objects where name = current_setting('uce.test_object')),
+  'replacement creates an immutable object and removes only the working association'
+);
+set local role anon;
+select pg_temp.check_that(
+  exists (select 1 from public.published_project_assets where storage_path = current_setting('uce.test_object'))
+  and not exists (select 1 from public.published_project_assets where id = pg_temp.fixture('replacement_asset')),
+  'replacement remains private until approval'
+);
+
+set local role service_role;
+select set_config('uce.test_revoked_upload', public.prepare_material_upload(
+  pg_temp.fixture('student'), pg_temp.fixture('project'), pg_temp.fixture('material_revision'),
+  'application/pdf', 5242879, 'Operação revogada')::text, true);
+select pg_temp.store_material(pg_temp.fixture('material_revision'), pg_temp.fixture('revoked_upload'), 'application/pdf', 5242879);
+reset role;
+update public.profiles set status = 'disabled' where id = pg_temp.fixture('student');
+set local role service_role;
+select pg_temp.expect_error(
+  $$select public.complete_material_upload(pg_temp.fixture('student'), pg_temp.fixture('revoked_upload'))$$,
+  '42501', 'commit rechecks account permissions after Storage has accepted bytes'
+);
+reset role;
+update public.profiles set status = 'approved' where id = pg_temp.fixture('student');
+select pg_temp.check_that(
+  exists (select 1 from storage.objects where name = pg_temp.fixture('material_revision')::text || '/' || pg_temp.fixture('revoked_upload')::text)
+  and not exists (select 1 from public.project_assets where storage_path = pg_temp.fixture('material_revision')::text || '/' || pg_temp.fixture('revoked_upload')::text),
+  'failed association leaves an unlinked object for reconciliation'
+);
+set local role authenticated;
+select set_config('request.jwt.claim.sub', pg_temp.fixture('student')::text, true);
+select pg_temp.expect_error(
+  $$select public.add_project_asset(pg_temp.fixture('project'), pg_temp.fixture('material_revision'),
+    'document', 'Objeto existente na versão', null,
+    pg_temp.fixture('material_revision')::text || '/' || pg_temp.fixture('revoked_upload')::text)$$,
+  '42501', 'browser cannot attach even an existing object within the working version path'
+);
+select set_config('uce.test_material_token', pg_temp.test_submit_version(
+  pg_temp.fixture('project'), pg_temp.fixture('material_revision'))::text, true);
+set local role service_role;
+select pg_temp.expect_error(
+  $$select public.prepare_material_upload(pg_temp.fixture('student'), pg_temp.fixture('project'),
+    pg_temp.fixture('material_revision'), 'image/png', 1024, 'Versão em avaliação')$$,
+  '23514', 'upload cannot start in a version under review'
+);
+select pg_temp.expect_error(
+  $$select public.complete_material_upload(pg_temp.fixture('student'), pg_temp.fixture('revoked_upload'))$$,
+  '23514', 'commit cannot associate a file once the version enters review'
+);
+set local role authenticated;
+select set_config('request.jwt.claim.sub', pg_temp.fixture('unassigned')::text, true);
+select set_config('storage.operation', 'storage.object.get_authenticated', true);
+select pg_temp.check_that(
+  exists (select 1 from storage.objects where name = pg_temp.fixture('material_revision')::text || '/' || pg_temp.fixture('replace_upload')::text),
+  'responsible professor can download the pending replacement for review'
+);
+select public.review_project_version(pg_temp.fixture('project'), pg_temp.fixture('material_revision'),
+  pg_temp.fixture('material_token'), true);
+set local role anon;
+select pg_temp.check_that(
+  exists (select 1 from public.published_project_assets where id = pg_temp.fixture('replacement_asset'))
+  and exists (select 1 from storage.objects where name = pg_temp.fixture('material_revision')::text || '/' || pg_temp.fixture('replace_upload')::text)
+  and not exists (select 1 from storage.objects where name = current_setting('uce.test_object')),
+  'approval exposes replacement download and hides the old path from anonymous access'
+);
+reset role;
+insert into uce_private.public_ingress_windows (scope, window_start, attempts)
+values ('material:actor:' || pg_temp.fixture('student')::text, 'infinity', 6)
+on conflict (scope) do update set window_start = excluded.window_start, attempts = excluded.attempts;
+set local role service_role;
+select pg_temp.expect_error(
+  $$select public.prepare_material_upload(pg_temp.fixture('student'), pg_temp.fixture('second_project'),
+    (select working_version_id from public.projects where id = pg_temp.fixture('second_project')), 'image/png', 1024, 'Excesso')$$,
+  '42501', 'trusted upload role cannot read private projects with direct table access'
+);
+reset role;
+select set_config('uce.test_quota_version', working_version_id::text, true)
+from public.projects where id = pg_temp.fixture('second_project');
+set local role service_role;
+select pg_temp.expect_error(
+  $$select public.prepare_material_upload(pg_temp.fixture('student'), pg_temp.fixture('second_project'),
+    pg_temp.fixture('quota_version'), 'image/png', 1024, 'Excesso')$$,
+  'PT429', 'persistent per-editor quota rejects uploads across projects'
 );
 reset role;
 rollback;

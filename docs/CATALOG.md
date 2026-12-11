@@ -21,3 +21,5 @@ As listas de opções e de materiais respeitam o limite de linhas configurado na
 A migration `20261211000700_public_catalog.sql` acrescenta data de cadastro e texto de busca à view publicada e inclui uma projeção de professores baseada nessa mesma view. Os grants de leitura continuam públicos e as políticas de publicação e Storage continuam vigentes. A versão 07 é pré-requisito para o catálogo completo. Em um ambiente descartável, siga o procedimento de [migrations](./DATABASE.md), incluindo a checagem do Storage.
 
 Defina `UCE_TEST_CHROME_PATH` com o executável do Chromium e execute `node --test tests/catalog-browser.test.mjs` para testar a interface com API simulada no loopback. A suíte SQL em `supabase/tests/portal_uce.sql` verifica as projeções, o isolamento de rascunhos e as políticas. Na stack completa, confirme a detecção das relações pelo PostgREST e teste o download autorizado pelo Storage com a chave publicável.
+
+A galeria pública oferece ampliação por teclado e mantém legendas. Os PDFs são baixados como arquivos. Durante uma revisão, as alterações de materiais ficam privadas até a aprovação. [Materiais](./MATERIALS.md)

@@ -39,6 +39,7 @@ import {
 } from '@/features/projects/workspace'
 import { useAuth } from '@/hooks/use-auth'
 import { ProjectProposals } from '@/features/proposals/project-proposals'
+import { ProjectMaterials } from '@/features/projects/project-materials'
 
 export function WorkspaceProjectsPage() {
   const { state } = useAuth()
@@ -443,16 +444,12 @@ function ProjectWorkspace({
                 (asset) => asset.version_id === version.id,
               ) && (
                 <WorkspaceSection title="Materiais da versão">
-                  <ul className="list-inside list-disc wrap-anywhere">
-                    {workspace.assets
-                      .filter(({ version_id }) => version_id === version.id)
-                      .map((asset) => (
-                        <li key={asset.id}>
-                          {asset.label}
-                          {asset.external_url ? ` · ${asset.external_url}` : ''}
-                        </li>
-                      ))}
-                  </ul>
+                  <ProjectMaterials
+                    privateAccess
+                    assets={workspace.assets.filter(
+                      ({ version_id }) => version_id === version.id,
+                    )}
+                  />
                 </WorkspaceSection>
               )}
             {!student && (

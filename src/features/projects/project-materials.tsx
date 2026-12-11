@@ -1,21 +1,35 @@
 import { Download, ExternalLink } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import {
-  downloadMaterial,
-  type PublishedAsset,
-} from '@/features/projects/catalog'
+import type { PublishedAsset } from '@/features/projects/catalog'
+import { downloadMaterial } from './materials'
 
-type FileAsset = PublishedAsset & { storage_path: string }
+type Material = Pick<
+  PublishedAsset,
+  'id' | 'storage_path' | 'kind' | 'external_url' | 'label'
+>
+type FileAsset = Material & { storage_path: string }
 
-function ProjectImage({ asset }: { asset: FileAsset }) {
+function ProjectImage({
+  asset,
+  privateAccess,
+}: {
+  asset: FileAsset
+  privateAccess: boolean
+}) {
   const [source, setSource] = useState<string>()
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
   useEffect(() => {
     const controller = new AbortController()
     let objectUrl: string | undefined
-    void downloadMaterial(asset.storage_path, controller.signal).then(
+    void downloadMaterial(
+      asset.storage_path,
+      controller.signal,
+      privateAccess,
+    ).then(
       (file) => {
         if (controller.signal.aborted) return
         if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
@@ -33,7 +47,7 @@ function ProjectImage({ asset }: { asset: FileAsset }) {
       controller.abort()
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
-  }, [asset.storage_path, attempt])
+  }, [asset.storage_path, attempt, privateAccess])
   return (
     <figure className="overflow-hidden rounded-xl border bg-card">
       {failed ? (
@@ -52,12 +66,44 @@ function ProjectImage({ asset }: { asset: FileAsset }) {
           </Button>
         </div>
       ) : source ? (
-        <img
-          src={source}
-          onError={() => setFailed(true)}
-          alt={asset.label ?? 'Imagem do projeto'}
-          className="aspect-video w-full object-contain"
-        />
+        <>
+          <button
+            type="button"
+            className="block w-full cursor-zoom-in rounded-sm"
+            aria-label={`Ampliar ${asset.label ?? 'imagem do projeto'}`}
+            onClick={() => dialog.current?.showModal()}
+          >
+            <img
+              src={source}
+              onError={() => setFailed(true)}
+              alt={asset.label ?? 'Imagem do projeto'}
+              className="aspect-video w-full object-contain"
+            />
+          </button>
+          <dialog
+            ref={dialog}
+            aria-labelledby={titleId}
+            className="fixed inset-0 m-auto max-h-[90dvh] w-[min(96vw,72rem)] max-w-none rounded-xl border bg-card p-4 text-foreground backdrop:bg-black/60"
+          >
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h3 id={titleId} className="font-semibold wrap-anywhere">
+                {asset.label ?? 'Imagem do projeto'}
+              </h3>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => dialog.current?.close()}
+              >
+                Fechar imagem
+              </Button>
+            </div>
+            <img
+              src={source}
+              alt={asset.label ?? 'Imagem do projeto'}
+              className="max-h-[70dvh] w-full object-contain"
+            />
+          </dialog>
+        </>
       ) : (
         <p
           role="status"
@@ -75,7 +121,13 @@ function ProjectImage({ asset }: { asset: FileAsset }) {
   )
 }
 
-function DocumentDownload({ asset }: { asset: FileAsset }) {
+function DocumentDownload({
+  asset,
+  privateAccess,
+}: {
+  asset: FileAsset
+  privateAccess: boolean
+}) {
   const request = useRef<AbortController>(null)
   const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle')
   useEffect(() => () => request.current?.abort(), [])
@@ -85,8 +137,14 @@ function DocumentDownload({ asset }: { asset: FileAsset }) {
     request.current = controller
     setStatus('loading')
     try {
-      const file = await downloadMaterial(asset.storage_path, controller.signal)
+      const file = await downloadMaterial(
+        asset.storage_path,
+        controller.signal,
+        privateAccess,
+      )
       if (controller.signal.aborted) return
+      if (file.type !== 'application/pdf')
+        throw new Error('Unexpected document content type')
       const url = URL.createObjectURL(file)
       const anchor = document.createElement('a')
       anchor.href = url
@@ -139,7 +197,13 @@ function secureLink(value: string | null) {
   }
 }
 
-export function ProjectMaterials({ assets }: { assets: PublishedAsset[] }) {
+export function ProjectMaterials({
+  assets,
+  privateAccess = false,
+}: {
+  assets: Material[]
+  privateAccess?: boolean
+}) {
   const files = assets.filter((asset): asset is FileAsset =>
     Boolean(asset.storage_path),
   )
@@ -160,7 +224,11 @@ export function ProjectMaterials({ assets }: { assets: PublishedAsset[] }) {
           </h2>
           <div className="grid gap-4 sm:grid-cols-2">
             {images.map((asset) => (
-              <ProjectImage key={asset.id} asset={asset} />
+              <ProjectImage
+                key={asset.id}
+                asset={asset}
+                privateAccess={privateAccess}
+              />
             ))}
           </div>
         </section>
@@ -172,7 +240,11 @@ export function ProjectMaterials({ assets }: { assets: PublishedAsset[] }) {
           </h2>
           <ul className="grid gap-2">
             {documents.map((asset) => (
-              <DocumentDownload key={asset.id} asset={asset} />
+              <DocumentDownload
+                key={asset.id}
+                asset={asset}
+                privateAccess={privateAccess}
+              />
             ))}
           </ul>
         </section>

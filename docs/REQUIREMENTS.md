@@ -5,12 +5,13 @@ O ART_01 organiza os requisitos nos intervalos abaixo. A rastreabilidade usa a n
 | Intervalo oficial               | Módulo                          | Base existente e pendências                                                                                                                                                                              |
 | ------------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | RF-001, RF-003, RF-004 e RF-005 | Listagem e consulta do catálogo | Catálogo público com busca, filtros, contagem, ordenação e paginação.                                                                                                                                    |
-| RF-002 e RF-006                 | Detalhes do projeto             | Versão aprovada, equipe publicada e materiais conforme as políticas do Storage.                                                                                                                          |
+| RF-002                          | Detalhes do projeto             | Versão aprovada e equipe publicada.                                                                                                                                                                      |
+| RF-006                          | Materiais públicos              | Galeria com ampliação, documentos e links da versão aprovada. Homologação pelo Storage real pendente.                                                                                                    |
 | RF-007                          | Cadastro                        | Estudante aprovado cria projeto com disciplina, período e orientador.                                                                                                                                    |
 | RF-008 e RF-009                 | Validação e rascunhos           | Salvamento parcial e validação obrigatória ao enviar.                                                                                                                                                    |
 | RF-010 a RF-012                 | Envio e avaliação               | Submissão, publicação após aprovação e ajustes com justificativa e reenvio.                                                                                                                              |
-| RF-013 a RF-015                 | Revisões                        | Abertura de revisão, preservação da versão pública e publicação por aprovação, incluindo intervenção administrativa.                                                                                     |
-| RF-016                          | Materiais                       | Parcial. Links HTTPS e associações implementados. Upload mediado de imagens e documentos previsto na etapa 10.                                                                                           |
+| RF-013 a RF-015                 | Revisões                        | Abertura de revisão, preservação da versão pública e de seus materiais e publicação por aprovação, incluindo intervenção administrativa.                                                                 |
+| RF-016                          | Materiais                       | Inclusão, substituição e remoção implementadas para arquivos, com mediação de servidor. Links HTTPS e associações por versão preservados. Homologação na stack completa pendente.                        |
 | RF-017                          | Situação                        | Painéis mostram rascunho, avaliação, ajustes, publicação e atualização pendente.                                                                                                                         |
 | RF-018 a RF-023                 | Contas e permissões             | Cadastro de estudantes, confirmação, login, recuperação, áreas protegidas e gestão administrativa implementados. O convite privilegiado continua manual e a homologação na stack completa está pendente. |
 | RF-024                          | Envio de comentários            | Formulário público com nome e texto em projetos publicados e ingresso mediado pela Edge Function.                                                                                                        |
@@ -39,6 +40,8 @@ A homologação do RF-024 ao RF-027 na stack completa e as medidas complementare
 A homologação do RF-028 ao RF-032 na stack completa e a validação institucional dos dados de contato continuam pendentes. [Mural de propostas](./PROPOSALS.md)
 
 A homologação dos RF-033 a RF-039 na stack completa permanece pendente. [Interesse, seleção e desenvolvimento](./INTERESTS_AND_SELECTION.md)
+
+Consulte [MATERIALS.md](./MATERIALS.md) para o limite de 5 MB, as restrições de visualização e o roteiro de homologação do RF-016.
 
 Consulte [CATALOG.md](./CATALOG.md) para as consultas e a homologação da etapa 05.
 

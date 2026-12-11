@@ -70,9 +70,9 @@ As views `published_projects`, `published_project_assets`, `published_project_co
 
 ## Storage
 
-O bucket `uce-project-materials` é privado e aceita JPEG, PNG, WebP e PDF de até 10 MiB. Objetos usam `<id-da-versão-de-origem>/<uuid-do-objeto>`. Ao iniciar uma revisão, cada link ou arquivo ganha uma nova associação. O arquivo continua no mesmo caminho e é tratado como imutável. A RPC de registro de um novo arquivo exige um caminho da versão em trabalho e valida o objeto e o MIME.
+O bucket `uce-project-materials` é privado e aceita JPEG, PNG, WebP e PDF de até 5 MB (5.242.880 bytes). Objetos usam `<id-da-versão-de-origem>/<uuid-do-objeto>`. Ao iniciar uma revisão, cada link ou arquivo ganha uma nova associação e o objeto imutável mantém o caminho.
 
-O gateway futuro deve verificar identidade e permissão de edição, validar conteúdo, MIME e tamanho, oferecer varredura e usar um UUID novo em uploads sem sobrescrita. Antes de remover um objeto órfão pela API, verifique referências ao caminho em todas as versões e respeite a janela de reenvio. A confidencialidade dos links externos também depende do serviço que hospeda o conteúdo.
+A migration 12 reserva cada operação em `uce_private.material_uploads`. A função Edge valida o usuário e o arquivo. As RPCs de preparação e conclusão verificam permissão, versão e identidade da reserva. A confidencialidade de links externos depende do serviço que hospeda o conteúdo. [Materiais e reconciliação](./MATERIALS.md)
 
 As políticas permitem download comum, com uma sessão autorizada ou com a credencial publicável quando o objeto pertence à publicação atual. Geração de URLs assinadas pelo navegador, listagem, uploads, substituições e deleções diretas ficam bloqueados para o bucket. A política requer uma versão do Supabase Storage que ofereça `storage.allow_only_operation(text)`. Verifique esse pré-requisito no ambiente de destino. [Controle de acesso no Supabase Storage](https://supabase.com/docs/guides/storage/security/access-control)
 

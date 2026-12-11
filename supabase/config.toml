@@ -40,3 +40,7 @@ entrypoint = "./functions/receive-comment/index.mjs"
 [functions.receive-proposal]
 verify_jwt = false
 entrypoint = "./functions/receive-proposal/index.mjs"
+
+[functions.upload-project-material]
+verify_jwt = true
+entrypoint = "./functions/upload-project-material/index.mjs"

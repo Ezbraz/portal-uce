@@ -11,7 +11,7 @@
 | 07    | Comentários                       | Implementada. Migration 09, publicação da Edge Function e homologação na stack completa pendentes.                                          |
 | 08    | Mural de propostas                | Implementada. Migration 10, publicação da função e homologação na stack completa pendentes.                                                 |
 | 09    | Interesse e seleção               | Implementada. Migration 11 e homologação na stack completa pendentes.                                                                       |
-| 10    | Imagens e documentos              | Pendente.                                                                                                                                   |
+| 10    | Imagens e documentos              | Implementada. Migration 12, publicação da função e homologação na stack completa pendentes.                                                 |
 | 11    | Refinamento visual                | Pendente.                                                                                                                                   |
 | 12    | Testes e auditoria                | Pendente.                                                                                                                                   |
 | 13    | Deploy e documentação             | Pendente.                                                                                                                                   |
@@ -64,3 +64,9 @@ Na etapa 06, o solicitante adiou o SMTP personalizado para a etapa 13. A homolog
 - As onze migrations e 114 verificações SQL passaram em PostgreSQL 17.5 via PGlite, com Auth e Storage simulados. A suíte cobre autoria e data do interesse, isolamento, seleção, transições e visibilidade do vínculo.
 - Passaram seis testes de handlers e três suítes em Chromium com API simulada. O navegador exercitou registro e recuperação após falha, duplicata, consulta própria e administrativa, seleção, avanço, atualização do mural e link público, além das regressões dos módulos anteriores.
 - Os dois testes que exigem a stack Supabase local ficaram pendentes. Isso inclui o teste de seleções concorrentes via PostgREST com professor e administrador. O Docker local estava indisponível. [Interesse, seleção e desenvolvimento](./INTERESTS_AND_SELECTION.md)
+
+## Validação da etapa 10
+
+- As doze migrations e 135 verificações SQL passaram em PostgreSQL 17.5 via PGlite, com Auth e Storage simulados. A suíte verificou mediação, permissões no início e na conclusão, cota, substituição e isolamento da publicação.
+- Os handlers e as suítes Chromium passaram com APIs simuladas. A cobertura inclui arquivos abaixo, exatamente no limite e acima de 5.242.880 bytes, validação estrutural, visualização pelo professor, download, perda de confirmação e preservação dos materiais publicados durante a revisão.
+- O Docker local estava indisponível. A homologação HTTP integrada de Auth, PostgREST, Storage e Edge Functions permanece pendente. [Materiais](./MATERIALS.md)

@@ -1,4 +1,4 @@
-﻿import { useWorkflowAction } from './use-workflow-action'
+import { useWorkflowAction } from './use-workflow-action'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -6,15 +6,10 @@ import { Link, useNavigate } from 'react-router'
 import { FormField } from '@/components/form-field'
 import { Button } from '@/components/ui/button'
 import { AuthInput, FormMessage } from '@/features/auth/auth-input'
-import { draftSchema, linkSchema, type Draft } from './workflow-schemas'
-import {
-  addProjectAsset,
-  removeProjectAsset,
-  saveProjectWork,
-  type Version,
-  type Workspace,
-} from './workspace'
-import { WorkflowError, WorkspaceSection } from './workflow-ui'
+import { draftSchema, type Draft } from './workflow-schemas'
+import { ProjectAssetEditor } from './project-asset-editor'
+import { saveProjectWork, type Version, type Workspace } from './workspace'
+import { WorkspaceSection } from './workflow-ui'
 
 const labels = {
   title: 'Título',
@@ -57,6 +52,7 @@ export function ProjectEditor({
   const [updatedAt, setUpdatedAt] = useState(version.updated_at)
   const [notice, setNotice] = useState('')
   const [validation, setValidation] = useState('')
+  const [materialsBusy, setMaterialsBusy] = useState(false)
   const navigate = useNavigate()
   const { busy, error, run } = useWorkflowAction()
   const {
@@ -72,6 +68,7 @@ export function ProjectEditor({
   })
   const submit = (send: boolean) =>
     handleSubmit(async (data) => {
+      if (materialsBusy) return
       setNotice('')
       setValidation('')
       if (send) {
@@ -181,7 +178,10 @@ export function ProjectEditor({
         </WorkspaceSection>
       )}
       <form noValidate className="grid gap-6" onSubmit={submit(false)}>
-        <fieldset disabled={busy} className="grid min-w-0 gap-6">
+        <fieldset
+          disabled={busy || materialsBusy}
+          className="grid min-w-0 gap-6"
+        >
           <WorkspaceSection title="Descrição e objetivos">
             <p className="text-sm text-muted-foreground">
               Título, descrição e objetivos são obrigatórios no envio para
@@ -236,7 +236,12 @@ export function ProjectEditor({
           </Button>
         )}
       </form>
-      <ProjectAssetEditor workspace={workspace} version={version} />
+      <ProjectAssetEditor
+        workspace={workspace}
+        version={version}
+        disabled={busy}
+        onBusyChange={setMaterialsBusy}
+      />
       <Link
         to={`/estudante/projetos/${project.id}`}
         className="w-fit font-semibold text-secondary underline"
@@ -244,125 +249,5 @@ export function ProjectEditor({
         Voltar ao projeto
       </Link>
     </div>
-  )
-}
-
-function ProjectAssetEditor({
-  workspace,
-  version,
-}: {
-  workspace: Workspace
-  version: Version
-}) {
-  const [assets, setAssets] = useState(() =>
-    workspace.assets.filter(({ version_id }) => version_id === version.id),
-  )
-  const [notice, setNotice] = useState('')
-  const { busy, error, run } = useWorkflowAction()
-  const {
-    register,
-    reset,
-    handleSubmit,
-    formState: { errors },
-  } = useForm({
-    resolver: zodResolver(linkSchema),
-    defaultValues: { label: '', url: '' },
-  })
-  const args = {
-    target_project_id: workspace.project.id,
-    target_version_id: version.id,
-  }
-  return (
-    <WorkspaceSection title="Materiais">
-      <p className="text-sm text-muted-foreground">
-        Adicione links HTTPS. Os arquivos já associados aparecem abaixo. O envio
-        de imagens e documentos será disponibilizado na etapa 10.
-      </p>
-      <ul className="grid gap-3">
-        {assets.map((asset) => (
-          <li
-            key={asset.id}
-            className="flex flex-wrap items-center justify-between gap-2 border-b pb-2"
-          >
-            <span className="wrap-anywhere">{asset.label}</span>
-            <Button
-              type="button"
-              disabled={busy}
-              variant="outline"
-              aria-label={`Remover ${asset.label}`}
-              onClick={() => {
-                if (
-                  !window.confirm(
-                    'Remover a associação deste material da versão em trabalho?',
-                  )
-                )
-                  return
-                void run(async () => {
-                  await removeProjectAsset({
-                    ...args,
-                    target_asset_id: asset.id,
-                  })
-                  setAssets((list) => list.filter(({ id }) => id !== asset.id))
-                  setNotice('Material removido da versão em trabalho.')
-                })
-              }}
-            >
-              Remover
-            </Button>
-          </li>
-        ))}
-      </ul>
-      <form
-        noValidate
-        onSubmit={handleSubmit((data) =>
-          run(async () => {
-            const id = await addProjectAsset({
-              ...args,
-              material_kind: 'link',
-              material_label: data.label,
-              url: data.url,
-            })
-            setAssets((list) => [
-              ...list,
-              {
-                id,
-                label: data.label,
-                version_id: version.id,
-                kind: 'link',
-                external_url: data.url,
-                storage_path: null,
-                storage_origin_version_id: null,
-                created_at: new Date().toISOString(),
-              },
-            ])
-            setNotice('Link incluído na versão em trabalho.')
-            reset()
-          }),
-        )}
-      >
-        <fieldset disabled={busy} className="grid gap-3">
-          <AuthInput
-            label="Rótulo do link"
-            error={errors.label?.message}
-            {...register('label')}
-          />
-          <AuthInput
-            label="URL HTTPS"
-            type="url"
-            error={errors.url?.message}
-            {...register('url')}
-          />
-          <Button type="submit" variant="outline" className="h-11 w-fit">
-            Adicionar link
-          </Button>
-        </fieldset>
-      </form>
-      <WorkflowError error={error} />
-      {notice && !error && (
-        <p role="status" className="text-sm text-primary">
-          {notice}
-        </p>
-      )}
-    </WorkspaceSection>
   )
 }

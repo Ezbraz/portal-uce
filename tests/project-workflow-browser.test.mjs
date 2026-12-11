@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { test } from 'node:test'
 import { chromium } from 'playwright-core'
+import { pdfFixture, pngFixture } from './material-fixtures.mjs'
 
 const id = (value) =>
   `00000000-0000-4000-8000-${String(value).padStart(12, '0')}`
@@ -46,6 +47,8 @@ test(
     let failed = false
     let counter = 20
     const assets = []
+    const objects = new Map()
+    let failMaterialAssociation = false
     const comments = []
     let failCommentRequest = false
     const proposals = []
@@ -72,11 +75,65 @@ test(
       if (request.method === 'OPTIONS') return response.writeHead(204).end()
       const chunks = []
       for await (const chunk of request) chunks.push(chunk)
+      const actor = request.headers.authorization?.slice(7)
+      const profile = profiles[actor]
+      if (pathname === '/functions/v1/upload-project-material') {
+        const headers = request.headers
+        if (
+          actor !== 'student' ||
+          work?.status === 'in_review' ||
+          headers['x-material-version'] !== work?.id
+        )
+          return send({ code: 'edit_forbidden' }, 403)
+        const idValue = id(++counter)
+        const objectPath = `${work.id}/${idValue}`
+        const file = Buffer.concat(chunks)
+        assert.equal(Number(headers['x-material-size']), file.length)
+        objects.set(objectPath, { file, mime: headers['content-type'] })
+        if (failMaterialAssociation)
+          return send({ code: 'result_unconfirmed' }, 503)
+        const asset = {
+          id: idValue,
+          version_id: work.id,
+          storage_path: objectPath,
+          storage_origin_version_id: null,
+          external_url: null,
+          label: decodeURIComponent(headers['x-material-label']),
+          kind:
+            headers['content-type'] === 'application/pdf'
+              ? 'document'
+              : 'image',
+          created_at: new Date().toISOString(),
+        }
+        const replace = assets.findIndex(
+          ({ id, version_id }) =>
+            id === headers['x-material-replace'] && version_id === work.id,
+        )
+        if (replace !== -1) assets.splice(replace, 1)
+        assets.push(asset)
+        return send({ asset }, 201)
+      }
+      const storagePath =
+        /^\/storage\/v1\/object\/(?:authenticated\/)?uce-project-materials\/(.+)$/.exec(
+          pathname,
+        )?.[1]
+      if (storagePath) {
+        const object = objects.get(storagePath)
+        const authorized = assets.some(
+          (asset) =>
+            asset.storage_path === storagePath &&
+            (asset.version_id === published?.id ||
+              (profile &&
+                ['student', project.teacher, 'admin'].includes(actor))),
+        )
+        if (!object || !authorized) return send({}, 404)
+        return response
+          .writeHead(200, { 'Content-Type': object.mime })
+          .end(object.file)
+      }
       const body = chunks.length
         ? JSON.parse(Buffer.concat(chunks).toString())
         : {}
-      const actor = request.headers.authorization?.slice(7)
-      const profile = profiles[actor]
       if (pathname === '/auth/v1/token') {
         const name = body.email?.split('@')[0]
         const user = profiles[name]
@@ -325,6 +382,15 @@ test(
             review_token: null,
           }
           project.working_version_id = work.id
+          assets.push(
+            ...assets
+              .filter(({ version_id }) => version_id === published.id)
+              .map((asset) => ({
+                ...asset,
+                id: id(++counter),
+                version_id: work.id,
+              })),
+          )
           return send(work.id)
         }
         if (
@@ -679,6 +745,42 @@ test(
       .fill('https://example.invalid/material')
     await student.getByRole('button', { name: 'Adicionar link' }).click()
     await student.getByText('Link incluído na versão em trabalho.').waitFor()
+    const fileInput = student.getByLabel('Arquivo', { exact: true })
+    const caption = student.getByLabel('Legenda ou descrição do arquivo')
+    const sendFile = student.getByRole('button', {
+      name: 'Enviar arquivo',
+      exact: true,
+    })
+    const imageFile = {
+      name: 'imagem.png',
+      mimeType: 'image/png',
+      buffer: pngFixture,
+    }
+    await fileInput.setInputFiles({
+      name: 'grande.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.alloc(5242881),
+    })
+    await student.getByText('O arquivo excede o limite de 5 MB.').waitFor()
+    await fileInput.setInputFiles(imageFile)
+    await caption.fill('Imagem original')
+    await sendFile.click()
+    await student.getByText('Arquivo incluído na versão em trabalho.').waitFor()
+    await fileInput.setInputFiles({
+      name: 'relatorio.pdf',
+      mimeType: 'application/pdf',
+      buffer: pdfFixture(5242880),
+    })
+    await caption.fill('Relatório de teste')
+    failMaterialAssociation = true
+    await sendFile.click()
+    await student
+      .getByText('Não foi possível confirmar o envio.', { exact: false })
+      .waitFor()
+    assert.equal(await caption.inputValue(), 'Relatório de teste')
+    failMaterialAssociation = false
+    await sendFile.click()
+    await student.getByText('Arquivo incluído na versão em trabalho.').waitFor()
     await student.getByRole('button', { name: 'Enviar para avaliação' }).click()
     await student.getByText('Aguardando avaliação', { exact: true }).waitFor()
     await student.goto(`${origin}/estudante${path}/editar`)
@@ -690,6 +792,21 @@ test(
       .waitFor()
     await teacher.goto(`${origin}/professor/avaliacoes`)
     await teacher.getByRole('link', { name: 'Abrir avaliação' }).click()
+    const privateImage = teacher.getByRole('button', {
+      name: 'Ampliar Imagem original',
+    })
+    await privateImage.click()
+    await teacher.getByRole('dialog', { name: 'Imagem original' }).waitFor()
+    await teacher.keyboard.press('Escape')
+    await teacher.getByRole('dialog').waitFor({ state: 'hidden' })
+    const privateDownload = teacher.waitForEvent('download')
+    await teacher
+      .getByRole('button', { name: 'Relatório de teste', exact: true })
+      .click()
+    assert.equal(
+      (await privateDownload).suggestedFilename(),
+      'Relatório de teste.pdf',
+    )
     await teacher
       .getByLabel('Justificativa dos ajustes')
       .fill('Detalhar o impacto.')
@@ -705,6 +822,12 @@ test(
     await teacher.getByText('Versão aprovada e publicada.').waitFor()
     await visitor.goto(`${origin}/projetos`)
     await visitor.getByRole('link', { name: 'Primeira publicação' }).click()
+    await visitor
+      .getByRole('button', { name: 'Ampliar Imagem original' })
+      .waitFor()
+    await visitor
+      .getByRole('button', { name: 'Relatório de teste', exact: true })
+      .waitFor()
     await visitor.getByText('Nenhum comentário publicado').waitFor()
     const author = visitor.getByLabel('Seu nome')
     const commentInput = visitor.getByRole('textbox', {
@@ -756,6 +879,15 @@ test(
     await student.reload()
     await student.getByRole('button', { name: 'Abrir revisão' }).click()
     await student
+      .getByRole('button', { name: 'Substituir Imagem original' })
+      .click()
+    await fileInput.setInputFiles(imageFile)
+    await caption.fill('Imagem substituta')
+    await student.getByRole('button', { name: 'Enviar substituição' }).click()
+    await student
+      .getByText('Arquivo substituído na versão em trabalho.')
+      .waitFor()
+    await student
       .getByLabel('Título', { exact: true })
       .fill('Publicação atualizada')
     await student.getByRole('button', { name: 'Enviar para avaliação' }).click()
@@ -766,6 +898,15 @@ test(
     await visitor
       .getByRole('heading', { name: 'Primeira publicação' })
       .waitFor()
+    await visitor
+      .getByRole('button', { name: 'Ampliar Imagem original' })
+      .waitFor()
+    assert.equal(
+      await visitor
+        .getByRole('button', { name: 'Ampliar Imagem substituta' })
+        .count(),
+      0,
+    )
     await teacher.reload()
     await teacher.getByRole('button', { name: 'Aprovar e publicar' }).click()
     await teacher.getByText('Versão aprovada e publicada.').waitFor()
@@ -773,6 +914,15 @@ test(
     await visitor
       .getByRole('heading', { name: 'Publicação atualizada' })
       .waitFor()
+    await visitor
+      .getByRole('button', { name: 'Ampliar Imagem substituta' })
+      .waitFor()
+    assert.equal(
+      await visitor
+        .getByRole('button', { name: 'Ampliar Imagem original' })
+        .count(),
+      0,
+    )
     const admin = await login('admin', 'admin')
     await admin.goto(`${origin}/admin/comentarios`)
     await admin

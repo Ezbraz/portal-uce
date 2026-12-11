@@ -21,7 +21,7 @@ A migration 09 reserva as três funções legadas para uso interno. Os clientes 
 ## Equipe, materiais e períodos
 
 - `read_project_team` devolve nomes, papel, situação de aprovação e indicação de edição somente para a equipe do projeto autorizado. A interface do estudante consulta a equipe. Para incluir um participante, o responsável ou administrador usa o UUID de um estudante aprovado. A administração pode conferir esse identificador em **Usuários**. `set_project_member` protege o criador e bloqueia alterações na equipe durante a avaliação.
-- `add_project_asset` e `remove_project_asset` gerenciam links HTTPS e associações da versão editável. Arquivos herdados permanecem visíveis na lista de materiais. O upload mediado por servidor está previsto na etapa 10. O **RF-016 permanece parcial**.
+- `add_project_asset` inclui links HTTPS e `remove_project_asset` remove associações da versão editável. Arquivos são enviados ou substituídos pelo fluxo mediado e os herdados permanecem na lista. A integração completa do RF-016 com a stack Supabase continua pendente de homologação. [Materiais](./MATERIALS.md)
 - `save_academic_term` permite criar e corrigir código e datas de períodos a administradores aprovados. A coordenação fornece os dados. A correção de um período já vinculado atualiza essa referência para os projetos correspondentes.
 
 ## Homologação

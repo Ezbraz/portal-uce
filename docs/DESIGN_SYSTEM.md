@@ -47,6 +47,8 @@ O menu móvel oferece acionador identificado, foco contido, fechamento por Escap
 
 Os estados de carregamento, erro e ausência de publicações usam os componentes do sistema visual. [Catálogo público](./CATALOG.md)
 
+A galeria de materiais usa uma coluna em telas estreitas e duas a partir de `sm`. As imagens ampliadas abrem em diálogo nativo com fechamento por Escape. O editor oferece seleção de arquivo por campo rotulado ou arraste e informa o processamento sem porcentagem estimada. [Materiais](./MATERIALS.md)
+
 ## Fotografia de abertura
 
 O arquivo `public/images/extensao-colaborativa.webp` foi criado com a ferramenta integrada de geração de imagens e convertido para WebP de 1440 × 960. A abertura reserva a proporção da imagem e identifica a cena como ilustrativa.

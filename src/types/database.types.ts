@@ -1066,6 +1066,25 @@ export type Database = {
         Args: { professor_id: string; target_project_id: string }
         Returns: undefined
       }
+      complete_material_upload: {
+        Args: { actor: string; operation_id: string }
+        Returns: {
+          created_at: string
+          external_url: string | null
+          id: string
+          kind: Database['public']['Enums']['asset_kind']
+          label: string
+          storage_origin_version_id: string | null
+          storage_path: string | null
+          version_id: string
+        }
+        SetofOptions: {
+          from: '*'
+          to: 'project_assets'
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       create_project: {
         Args: {
           professor_id: string
@@ -1102,6 +1121,18 @@ export type Database = {
       }
       open_project_revision: {
         Args: { target_project_id: string }
+        Returns: string
+      }
+      prepare_material_upload: {
+        Args: {
+          actor: string
+          content_size: number
+          content_type: string
+          material_label: string
+          replacement_id?: string
+          target_project_id: string
+          target_version_id: string
+        }
         Returns: string
       }
       read_project_team: {

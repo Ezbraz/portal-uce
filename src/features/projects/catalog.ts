@@ -133,11 +133,3 @@ export async function readProject(id: string, signal: AbortSignal) {
   if (assetError) throw assetError
   return { project, assets }
 }
-
-export async function downloadMaterial(path: string, signal: AbortSignal) {
-  const { data, error } = await getPublicSupabaseClient()
-    .storage.from('uce-project-materials')
-    .download(path, {}, { signal, cache: 'no-store' })
-  if (error) throw error
-  return data
-}
